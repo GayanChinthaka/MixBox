@@ -93,7 +93,7 @@ fun AppCard(
 }
 
 @Composable
-private fun CardArtContent(art: CardArt?, label: String, iconSize: Dp) {
+internal fun CardArtContent(art: CardArt?, label: String, iconSize: Dp) {
     when {
         art?.banner != null -> Image(
             art.banner, contentDescription = label,

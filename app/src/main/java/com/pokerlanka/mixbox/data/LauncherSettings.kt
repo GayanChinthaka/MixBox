@@ -6,7 +6,6 @@ import org.json.JSONObject
 /** Everything the launcher remembers. Stored as one JSON string in DataStore. */
 data class LauncherSettings(
     val favorites: List<String> = emptyList(),
-    val order: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
     val labels: Map<String, String> = emptyMap(),
     /** Package name to file name in filesDir/banners. */
@@ -24,7 +23,6 @@ data class LauncherSettings(
 
     fun toJson(): String = JSONObject().apply {
         put("favorites", JSONArray(favorites))
-        put("order", JSONArray(order))
         put("hidden", JSONArray(hidden.toList()))
         put("labels", JSONObject(labels as Map<*, *>))
         put("banners", JSONObject(banners as Map<*, *>))
@@ -44,7 +42,6 @@ data class LauncherSettings(
             val d = LauncherSettings()
             LauncherSettings(
                 favorites = o.optJSONArray("favorites").strings(),
-                order = o.optJSONArray("order").strings(),
                 hidden = o.optJSONArray("hidden").strings().toSet(),
                 labels = o.optJSONObject("labels").stringMap(),
                 banners = o.optJSONObject("banners").stringMap(),

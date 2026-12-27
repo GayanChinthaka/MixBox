@@ -19,7 +19,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Small icons drawn in code, so the app needs no icon library. */
-enum class Glyph { WIFI, VPN, GEAR, TUNE, INPUT }
+enum class Glyph { WIFI, VPN, GEAR, TUNE, INPUT, PLUS, MINUS, ARROW_LEFT, ARROW_RIGHT, INFO, TRASH }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, size: Dp = 22.dp, tint: Color = LocalContentColor.current, level: Int = 3) {
@@ -70,6 +70,35 @@ private fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, level: Int) {
                 line(0.14f, y, 0.86f, y)
                 drawCircle(tint, radius = 0.085f * s, center = p(knob, y))
             }
+        }
+        Glyph.PLUS -> {
+            line(0.22f, 0.5f, 0.78f, 0.5f)
+            line(0.5f, 0.22f, 0.5f, 0.78f)
+        }
+        Glyph.MINUS -> line(0.22f, 0.5f, 0.78f, 0.5f)
+        Glyph.ARROW_LEFT -> {
+            line(0.78f, 0.5f, 0.24f, 0.5f)
+            line(0.24f, 0.5f, 0.46f, 0.28f)
+            line(0.24f, 0.5f, 0.46f, 0.72f)
+        }
+        Glyph.ARROW_RIGHT -> {
+            line(0.22f, 0.5f, 0.76f, 0.5f)
+            line(0.76f, 0.5f, 0.54f, 0.28f)
+            line(0.76f, 0.5f, 0.54f, 0.72f)
+        }
+        Glyph.INFO -> {
+            drawCircle(tint, radius = 0.4f * s, center = Offset(s / 2, s / 2), style = stroke)
+            line(0.5f, 0.46f, 0.5f, 0.7f)
+            drawCircle(tint, radius = sw * 0.75f, center = p(0.5f, 0.31f))
+        }
+        Glyph.TRASH -> {
+            line(0.2f, 0.26f, 0.8f, 0.26f)
+            line(0.4f, 0.26f, 0.42f, 0.14f)
+            line(0.42f, 0.14f, 0.58f, 0.14f)
+            line(0.58f, 0.14f, 0.6f, 0.26f)
+            drawRoundRect(tint, p(0.27f, 0.32f), Size(0.46f * s, 0.54f * s), CornerRadius(0.06f * s), style = stroke)
+            line(0.43f, 0.44f, 0.43f, 0.74f)
+            line(0.57f, 0.44f, 0.57f, 0.74f)
         }
         Glyph.INPUT -> {
             drawRoundRect(tint, p(0.14f, 0.2f), Size(0.72f * s, 0.5f * s), CornerRadius(0.05f * s), style = stroke)

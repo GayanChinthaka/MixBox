@@ -40,18 +40,6 @@ class ImageStore(private val context: Context) {
         return ColorUtils.HSLToColor(hsl)
     }
 
-    /** Returns the stored file name, or null if the image could not be read. */
-    suspend fun importBanner(pkg: String, uri: Uri): String? = withContext(Dispatchers.IO) {
-        val src = decodeSampled(context, uri, CardArtLoader.BANNER_W, CardArtLoader.BANNER_H) ?: return@withContext null
-        val out = centerCrop(src, CardArtLoader.BANNER_W, CardArtLoader.BANNER_H)
-        src.recycle()
-        bannerDir.listFiles { f -> f.name.startsWith("${pkg}_") }?.forEach { it.delete() }
-        val name = "${pkg}_${System.currentTimeMillis()}.jpg"
-        save(out, File(bannerDir, name))
-        out.recycle()
-        name
-    }
-
     fun deleteBanner(name: String) {
         File(bannerDir, name).delete()
     }

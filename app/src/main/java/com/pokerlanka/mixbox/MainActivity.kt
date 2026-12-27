@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import com.pokerlanka.mixbox.data.AppEntry
 import com.pokerlanka.mixbox.data.LauncherSettings
 import com.pokerlanka.mixbox.ui.HiddenAppsScreen
 import com.pokerlanka.mixbox.ui.HomeScreen
@@ -58,7 +57,6 @@ private sealed interface Screen {
     data object Settings : Screen
     data object Hidden : Screen
     data object PickWallpaper : Screen
-    data class PickBanner(val app: AppEntry) : Screen
 }
 
 /** Apps to pin on the first start, if they are installed. */
@@ -100,7 +98,7 @@ private fun LauncherRoot(homeSignal: Int) {
     MixBoxTheme(accentFor(s)) {
         Box(Modifier.fillMaxSize()) {
             Wallpaper(s)
-            when (val sc = screen) {
+            when (screen) {
                 Screen.Home -> HomeScreen(
                     apps = list,
                     settings = s,
@@ -110,7 +108,6 @@ private fun LauncherRoot(homeSignal: Int) {
                     lastFocus = lastFocus,
                     onLastFocus = { lastFocus = it },
                     onOpenSettings = { screen = Screen.Settings },
-                    onPickBanner = { screen = Screen.PickBanner(it) },
                     update = update,
                 )
                 Screen.Settings -> SettingsScreen(
@@ -130,15 +127,6 @@ private fun LauncherRoot(homeSignal: Int) {
                             it.copy(wallpaper = LauncherSettings.WALLPAPER_IMAGE, wallpaperVersion = System.currentTimeMillis(), wallpaperAccent = accent)
                         }
                         accent != null
-                    },
-                )
-                is Screen.PickBanner -> ImagePicker(
-                    title = "Banner for ${s.labelFor(sc.app)}",
-                    onBack = { screen = Screen.Home },
-                    onPicked = { uri ->
-                        val name = app.images.importBanner(sc.app.packageName, uri)
-                        if (name != null) app.prefs.update { it.copy(banners = it.banners + (sc.app.packageName to name)) }
-                        name != null
                     },
                 )
             }

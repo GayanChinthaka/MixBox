@@ -42,14 +42,20 @@ adb uninstall com.pokerlanka.mixbox     # removes the launcher and all its setti
 | Remote | What it does |
 |---|---|
 | OK | Open the app |
-| Long-press OK | Edit menu: favourites, move, rename, custom banner, hide, app info, uninstall |
+| Long-press OK | On Home: Remove, Move left, Move right. On Apps: Add to Home (for apps not on Home yet), App info, Uninstall. Apps is always in alphabetical order |
 | Back | On Apps: go to Home. On Home: go to the first favourite |
 | Home | Go to the first favourite (when MixBox is the Home app) |
 | Up | Top bar: the **Home \| Apps** tabs (favourites, or all apps), Wi-Fi settings, TV settings, launcher settings |
 
-Images for wallpapers and banners: put them in `Pictures` or `Download` on the TV (USB drive, or an app such as Send Files to TV), then allow storage access in the picker. Without that permission, the picker shows only `Android/data/com.pokerlanka.mixbox/files/Pictures`.
+Images for wallpapers: put them in `Pictures` or `Download` on the TV (USB drive, or an app such as Send Files to TV), then allow storage access in the picker. Without that permission, the picker shows only `Android/data/com.pokerlanka.mixbox/files/Pictures`.
 
 ## Changes
+
+**1.1.1**
+
+- Holding OK on the remote to open an app's menu no longer presses the menu's first entry when OK is let go. Before, this could remove an app from Home by accident.
+- The menu is smaller, opens next to the app instead of in the middle of the screen, and has fewer entries: Remove, Move left and Move right on Home; Add to Home, App info and Uninstall on Apps.
+- Apps is always in alphabetical order. Rename, custom banner and hide are gone from the menu.
 
 **1.1.0**
 
