@@ -1,6 +1,14 @@
 package com.pokerlanka.mixbox.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -29,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -55,28 +62,58 @@ fun AppCard(
     var focused by remember { mutableStateOf(false) }
     val accent = LocalAccent.current
 
+    // 0 = resting, 1 = focused. One eased value drives the size, the glow and the border together.
+    val t by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "focus",
+    )
+
     Column(Modifier.width(CardSize.widthDp.dp)) {
-        Surface(
-            onClick = onClick,
-            onLongClick = onLongClick,
-            modifier = modifier
+        Box(
+            Modifier
                 .size(CardSize.widthDp.dp, CardSize.heightDp.dp)
-                .onFocusChanged {
-                    focused = it.isFocused
-                    if (it.isFocused) onFocused()
+                .graphicsLayer {
+                    val scale = 1f + 0.12f * t
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .drawBehind {
+                    if (t > 0f) {
+                        // A soft halo in the accent colour, drawn just outside the card.
+                        for ((spread, alpha) in listOf(10.dp to 0.10f, 5.dp to 0.22f)) {
+                            val s = spread.toPx()
+                            drawRoundRect(
+                                color = accent.copy(alpha = alpha * t),
+                                topLeft = Offset(-s, -s),
+                                size = Size(size.width + 2 * s, size.height + 2 * s),
+                                cornerRadius = CornerRadius(12.dp.toPx() + s),
+                            )
+                        }
+                    }
                 },
-            shape = ClickableSurfaceDefaults.shape(CardShape),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
-            border = ClickableSurfaceDefaults.border(
-                focusedBorder = Border(BorderStroke(3.dp, accent), shape = CardShape),
-            ),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = Pal.surface,
-                focusedContainerColor = Pal.surface,
-                pressedContainerColor = Pal.surface,
-            ),
         ) {
-            CardArtContent(art, label, iconSize = (CardSize.heightDp * 0.5f).dp)
+            Surface(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                modifier = modifier
+                    .matchParentSize()
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        if (it.isFocused) onFocused()
+                    },
+                shape = ClickableSurfaceDefaults.shape(CardShape),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f, pressedScale = 0.97f),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = Pal.surface,
+                    focusedContainerColor = Pal.surface,
+                    pressedContainerColor = Pal.surface,
+                ),
+            ) {
+                Box(Modifier.matchParentSize().border(2.dp, accent.copy(alpha = t), CardShape)) {
+                    CardArtContent(art, label, iconSize = (CardSize.heightDp * 0.5f).dp)
+                }
+            }
         }
         if (showLabel) {
             Text(
@@ -86,7 +123,7 @@ fun AppCard(
                 overflow = TextOverflow.Ellipsis,
                 color = if (focused) Pal.text else Pal.textDim,
                 fontWeight = if (focused) FontWeight.Medium else FontWeight.Normal,
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 2.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, start = 2.dp),
             )
         }
     }

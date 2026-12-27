@@ -3,7 +3,23 @@ package com.pokerlanka.mixbox.ui
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +62,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -180,8 +197,11 @@ fun HomeScreen(
     // Back: on Apps, go to Home. On Home, go to the first favourite.
     BackHandler(enabled = editing == null) { focusFirst(Page.HOME) }
 
+    // A black shade at the top, fading downwards, behind the time and date.
+    Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
     Column(Modifier.fillMaxSize().padding(top = 27.dp)) {
         TopBar(
+            speedInBits = settings.speedInBits,
             onOpenLauncherSettings = onOpenSettings,
             tabs = { PageTabs(page = page, onSelect = onPage, homeReq = navHome, appsReq = navApps) },
             modifier = Modifier.padding(horizontal = 48.dp),
@@ -204,9 +224,20 @@ fun HomeScreen(
                     },
                 )
             }
-            when (page) {
-                Page.HOME -> FavouritesPage(favs, favState, card)
-                Page.APPS -> AppsPage(all, gridState, settings.showLabels, card)
+            // Pages fade and slide a little in the direction of the tab, instead of jumping.
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    val dir = if (targetState == Page.APPS) 1 else -1
+                    (fadeIn(tween(240, delayMillis = 60)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { dir * it / 14 }) togetherWith
+                        (fadeOut(tween(140)) + slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -dir * it / 14 })
+                },
+                label = "page",
+            ) { shown ->
+                when (shown) {
+                    Page.HOME -> FavouritesPage(favs, favState, card)
+                    Page.APPS -> AppsPage(all, gridState, settings.showLabels, card)
+                }
             }
         }
     }
@@ -262,45 +293,68 @@ private fun rowStart(state: LazyListState, i: Int): Int {
     return if (i < fits) 0 else (i - 1).coerceAtLeast(0)
 }
 
-/** "Home | Apps" in the top bar. Moving focus onto a tab opens its page. */
+/** "Home | Apps" in the top bar. Moving focus onto a tab opens its page. The accent bar slides to the open tab. */
 @Composable
 private fun PageTabs(page: Page, onSelect: (Page) -> Unit, homeReq: FocusRequester, appsReq: FocusRequester) {
-    Row(
+    val accent = LocalAccent.current
+    val density = LocalDensity.current
+    // Where each tab sits in the row, in pixels: start and width.
+    val spots = remember { mutableStateMapOf<Page, Pair<Int, Int>>() }
+    val spot = spots[page]
+    // The bar spans the tab's name: the tab minus its side padding.
+    val inset = with(density) { TabPadding.toPx() }
+    val barX by animateFloatAsState(
+        targetValue = spot?.let { it.first + inset } ?: 0f,
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "tab bar x",
+    )
+    val barW by animateFloatAsState(
+        targetValue = spot?.let { it.second - 2 * inset } ?: 0f,
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "tab bar width",
+    )
+    Box(
         // Focus that comes into the tabs lands on the page that is open, not on the nearest tab.
         Modifier.focusProperties { onEnter = { runCatching { (if (page == Page.HOME) homeReq else appsReq).requestFocus() } } }
             .focusGroup(),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.BottomStart,
     ) {
-        TabItem("Home", page == Page.HOME, homeReq) { onSelect(Page.HOME) }
-        Text("|", fontSize = 22.sp, color = Pal.textDim.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 6.dp))
-        TabItem("Apps", page == Page.APPS, appsReq) { onSelect(Page.APPS) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TabItem("Home", page == Page.HOME, homeReq, Modifier.onPlaced { spots[Page.HOME] = it.positionInParent().x.toInt() to it.size.width }) { onSelect(Page.HOME) }
+            Text("|", fontSize = 22.sp, color = Pal.textDim.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 6.dp))
+            TabItem("Apps", page == Page.APPS, appsReq, Modifier.onPlaced { spots[Page.APPS] = it.positionInParent().x.toInt() to it.size.width }) { onSelect(Page.APPS) }
+        }
+        if (spot != null) {
+            Box(
+                Modifier
+                    .offset { IntOffset(barX.roundToInt(), -with(density) { 5.dp.roundToPx() }) }
+                    .size(width = with(density) { barW.coerceAtLeast(0f).toDp() }, height = 3.dp)
+                    .background(accent, RoundedCornerShape(2.dp)),
+            )
+        }
     }
 }
 
+private val TabPadding = 18.dp
+
 @Composable
-private fun TabItem(title: String, selected: Boolean, req: FocusRequester, onSelect: () -> Unit) {
-    val accent = LocalAccent.current
+private fun TabItem(title: String, selected: Boolean, req: FocusRequester, modifier: Modifier, onSelect: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Surface(
         onClick = onSelect,
-        modifier = Modifier.height(48.dp).focusRequester(req).onFocusChanged { if (it.isFocused) onSelect() },
+        modifier = modifier.height(48.dp).focusRequester(req).onFocusChanged { if (it.isFocused) onSelect() },
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = if (selected) Pal.text else Pal.textDim,
-            focusedContainerColor = Color.White.copy(alpha = 0.14f),
+            focusedContainerColor = Color.Transparent,
             focusedContentColor = Color.White,
-            pressedContainerColor = Color.White.copy(alpha = 0.2f),
+            pressedContainerColor = Color.Transparent,
         ),
     ) {
-        Column(
-            Modifier.padding(horizontal = 18.dp).fillMaxHeight(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        Box(Modifier.padding(horizontal = TabPadding).fillMaxHeight(), contentAlignment = Alignment.Center) {
             Text(title, fontSize = 20.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-            Box(Modifier.padding(top = 3.dp).size(width = 22.dp, height = 3.dp).background(if (selected) accent else Color.Transparent, RoundedCornerShape(2.dp)))
         }
     }
 }

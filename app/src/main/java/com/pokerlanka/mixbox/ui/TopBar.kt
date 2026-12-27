@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,17 +44,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.pokerlanka.mixbox.status.DeviceStatus
+import com.pokerlanka.mixbox.status.NetSpeedMeter
 import com.pokerlanka.mixbox.status.readDeviceStatus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TopBar(onOpenLauncherSettings: () -> Unit, tabs: @Composable () -> Unit, modifier: Modifier = Modifier) {
+fun TopBar(speedInBits: Boolean, onOpenLauncherSettings: () -> Unit, tabs: @Composable () -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var status by remember { mutableStateOf(DeviceStatus()) }
+    val meter = remember { NetSpeedMeter() }
     var inputs by remember { mutableStateOf<List<TvInputInfo>>(emptyList()) }
     var showInputs by remember { mutableStateOf(false) }
 
@@ -74,8 +77,8 @@ fun TopBar(onOpenLauncherSettings: () -> Unit, tabs: @Composable () -> Unit, mod
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                status = withContext(Dispatchers.IO) { readDeviceStatus(ctx) }
-                delay(3_000)
+                status = withContext(Dispatchers.IO) { readDeviceStatus(ctx, meter) }
+                delay(2_000)
             }
         }
     }
@@ -83,31 +86,34 @@ fun TopBar(onOpenLauncherSettings: () -> Unit, tabs: @Composable () -> Unit, mod
     val is24 = DateFormat.is24HourFormat(ctx)
     val time = remember(now, is24) { SimpleDateFormat(if (is24) "HH:mm" else "h:mm", Locale.getDefault()).format(Date(now)) }
     val amPm = remember(now, is24) { if (is24) "" else SimpleDateFormat("a", Locale.getDefault()).format(Date(now)) }
-    val date = remember(now) { SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(now)) }
+    val date = remember(now) { SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date(now)) }
 
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        tabs()
-        Spacer(Modifier.weight(1f))
-        StatusIcons(status)
-        Spacer(Modifier.width(16.dp))
-        RamPill(status)
-        Spacer(Modifier.width(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (inputs.isNotEmpty()) TopButton(Glyph.INPUT) { showInputs = true }
-            TopButton(Glyph.WIFI) {
-                ctx.startSafely(Intent(Settings.ACTION_WIFI_SETTINGS), fallback = Intent(Settings.ACTION_SETTINGS))
-            }
-            TopButton(Glyph.GEAR) { ctx.startSafely(Intent(Settings.ACTION_SETTINGS)) }
-            TopButton(Glyph.TUNE, onClick = onOpenLauncherSettings)
+    Column(modifier.fillMaxWidth()) {
+        // Row 1: information only, never focusable. Time and date on the left, network and memory on the right.
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(time, fontSize = 34.sp, fontWeight = FontWeight.Light, color = Pal.text, maxLines = 1, softWrap = false)
+            if (amPm.isNotEmpty()) Text(" $amPm", fontSize = 16.sp, color = Pal.textDim, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 10.dp))
+            Text("   $date", fontSize = 18.sp, color = Pal.textDim, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 8.dp))
+            Spacer(Modifier.weight(1f))
+            StatusIcons(status)
+            Spacer(Modifier.width(12.dp))
+            NetSpeed(status, speedInBits)
+            Text("   ·   ", fontSize = 16.sp, color = Pal.textDim.copy(alpha = 0.6f))
+            RamUsage(status)
         }
-        Spacer(Modifier.width(28.dp))
-        // Time and date in the top right corner.
-        Column(horizontalAlignment = Alignment.End) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(time, fontSize = 40.sp, fontWeight = FontWeight.Light, color = Pal.text)
-                if (amPm.isNotEmpty()) Text(" $amPm", fontSize = 18.sp, color = Pal.textDim, modifier = Modifier.padding(bottom = 7.dp))
+        Spacer(Modifier.height(18.dp))
+        // Row 2: navigation. Home | Apps on the left, buttons on the right.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            tabs()
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (inputs.isNotEmpty()) TopButton(Glyph.INPUT) { showInputs = true }
+                TopButton(Glyph.WIFI) {
+                    ctx.startSafely(Intent(Settings.ACTION_WIFI_SETTINGS), fallback = Intent(Settings.ACTION_SETTINGS), newTask = false)
+                }
+                TopButton(Glyph.GEAR) { ctx.startSafely(Intent(Settings.ACTION_SETTINGS), newTask = false) }
+                TopButton(Glyph.TUNE, onClick = onOpenLauncherSettings)
             }
-            Text(date, fontSize = 16.sp, color = Pal.textDim)
         }
     }
 
@@ -144,14 +150,36 @@ private fun StatusIcons(s: DeviceStatus) {
     }
 }
 
+/** Speed in bytes (KB/s, MB/s, base 1024) or in bits (Kbps, Mbps, base 1000). */
+private fun speed(bytesPerSec: Long, bits: Boolean): String = if (bits) {
+    val b = bytesPerSec * 8
+    if (b < 1_000_000) "${b / 1000} Kbps" else String.format(Locale.US, "%.1f Mbps", b / 1_000_000.0)
+} else {
+    if (bytesPerSec < 1024 * 1024) "${bytesPerSec / 1024} KB/s" else String.format(Locale.US, "%.1f MB/s", bytesPerSec / (1024.0 * 1024.0))
+}
+
+private val DownloadGreen = Color(0xFF4ADE80)
+private val UploadBlue = Color(0xFF60A5FA)
+
 @Composable
-private fun RamPill(s: DeviceStatus) {
+private fun NetSpeed(s: DeviceStatus, bits: Boolean) {
+    if (s.downBps < 0) return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("↓", fontSize = 16.sp, color = DownloadGreen, fontWeight = FontWeight.SemiBold)
+        Text(" ${speed(s.downBps, bits)}", fontSize = 16.sp, color = Pal.text, maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(14.dp))
+        Text("↑", fontSize = 16.sp, color = UploadBlue, fontWeight = FontWeight.SemiBold)
+        Text(" ${speed(s.upBps, bits)}", fontSize = 16.sp, color = Pal.text, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+private fun RamUsage(s: DeviceStatus) {
     if (s.ramTotalGb <= 0f) return
-    Box(Modifier.background(Pal.chip, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp)) {
-        Text(
-            String.format(Locale.US, "RAM %.1f / %.1f GB", s.ramUsedGb, s.ramTotalGb),
-            fontSize = 14.sp, color = Pal.textDim,
-        )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("RAM ", fontSize = 16.sp, color = Pal.textDim, maxLines = 1, softWrap = false)
+        Text(String.format(Locale.US, "%.2f", s.ramUsedGb), fontSize = 16.sp, color = Pal.text, maxLines = 1, softWrap = false)
+        Text(String.format(Locale.US, " / %.2f GB", s.ramTotalGb), fontSize = 16.sp, color = Pal.textDim, maxLines = 1, softWrap = false)
     }
 }
 

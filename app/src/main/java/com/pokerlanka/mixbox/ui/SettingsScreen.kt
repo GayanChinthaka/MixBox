@@ -58,6 +58,7 @@ fun SettingsScreen(
     fun blur(delta: Int) = update { it.copy(blur = (it.blur + delta * 2).coerceIn(0, 20)) }
 
     val toggleLabels = { update { it.copy(showLabels = !it.showLabels) } }
+    val toggleSpeedUnit = { update { it.copy(speedInBits = !it.speedInBits) } }
 
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f))
@@ -82,6 +83,11 @@ fun SettingsScreen(
                 item {
                     MenuRow(onClick = toggleLabels, onLeft = toggleLabels, onRight = toggleLabels) {
                         RowText("App names", if (settings.showLabels) "On" else "Off", arrows = true)
+                    }
+                }
+                item {
+                    MenuRow(onClick = toggleSpeedUnit, onLeft = toggleSpeedUnit, onRight = toggleSpeedUnit) {
+                        RowText("Network speed", if (settings.speedInBits) "Mbps (bits)" else "KB/s (bytes)", arrows = true)
                     }
                 }
                 item { Section("Apps") }

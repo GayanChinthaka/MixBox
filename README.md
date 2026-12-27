@@ -45,11 +45,19 @@ adb uninstall com.pokerlanka.mixbox     # removes the launcher and all its setti
 | Long-press OK | On Home: Remove, Move left, Move right. On Apps: Add to Home (for apps not on Home yet), App info, Uninstall. Apps is always in alphabetical order |
 | Back | On Apps: go to Home. On Home: go to the first favourite |
 | Home | Go to the first favourite (when MixBox is the Home app) |
-| Up | Top bar: the **Home \| Apps** tabs (favourites, or all apps), Wi-Fi settings, TV settings, launcher settings |
+| Up | The **Home \| Apps** tabs (favourites, or all apps), Wi-Fi settings, TV settings, launcher settings |
 
 Images for wallpapers: put them in `Pictures` or `Download` on the TV (USB drive, or an app such as Send Files to TV), then allow storage access in the picker. Without that permission, the picker shows only `Android/data/com.pokerlanka.mixbox/files/Pictures`.
 
 ## Changes
+
+**1.2.0**
+
+- The top bar has two rows. The first row shows the time and date on the left and the network speed and memory on the right; it cannot be selected. The second row has Home | Apps on the left and the settings buttons on the right.
+- Moving between Home and Apps fades and slides the page instead of jumping, and the bar under the tab name slides to the open tab.
+- The selected app grows smoothly and gets a soft glow in the highlight colour.
+- Network speed in the top bar, in KB/s or in Mbps (launcher settings, KB/s by default). Memory shows two decimals.
+- TV settings and Wi-Fi settings now show MixBox behind their side panel instead of a black screen.
 
 **1.1.1**
 

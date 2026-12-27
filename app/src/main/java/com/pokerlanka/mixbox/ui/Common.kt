@@ -29,11 +29,15 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 
-fun Context.startSafely(intent: Intent, fallback: Intent? = null) {
+/**
+ * Starts an activity. Apps open in their own task. Settings panels pass [newTask] = false: they then
+ * open in MixBox's task, so that the side panel shows MixBox behind it instead of a black screen.
+ */
+fun Context.startSafely(intent: Intent, fallback: Intent? = null, newTask: Boolean = true) {
     try {
-        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(if (newTask) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else intent)
     } catch (_: ActivityNotFoundException) {
-        if (fallback != null) startSafely(fallback) else Toast.makeText(this, "Cannot open this on this TV", Toast.LENGTH_SHORT).show()
+        if (fallback != null) startSafely(fallback, newTask = newTask) else Toast.makeText(this, "Cannot open this on this TV", Toast.LENGTH_SHORT).show()
     } catch (_: SecurityException) {
         Toast.makeText(this, "Cannot open this on this TV", Toast.LENGTH_SHORT).show()
     }

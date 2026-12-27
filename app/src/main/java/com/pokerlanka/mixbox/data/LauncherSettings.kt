@@ -17,6 +17,8 @@ data class LauncherSettings(
     /** Accent colour taken from the picked wallpaper image (ARGB). 0 when there is none. */
     val wallpaperAccent: Int = 0,
     val showLabels: Boolean = false,
+    /** Network speed in bits per second (Mbps) instead of bytes per second (KB/s, MB/s). */
+    val speedInBits: Boolean = false,
     val seeded: Boolean = false,
 ) {
     fun labelFor(app: AppEntry): String = labels[app.packageName] ?: app.label
@@ -31,6 +33,7 @@ data class LauncherSettings(
         put("blur", blur)
         put("wallpaperAccent", wallpaperAccent)
         put("showLabels", showLabels)
+        put("speedInBits", speedInBits)
         put("seeded", seeded)
     }.toString()
 
@@ -50,6 +53,7 @@ data class LauncherSettings(
                 blur = o.optInt("blur", d.blur),
                 wallpaperAccent = o.optInt("wallpaperAccent", 0),
                 showLabels = o.optBoolean("showLabels", false),
+                speedInBits = o.optBoolean("speedInBits", false),
                 seeded = o.optBoolean("seeded", false),
             )
         }.getOrDefault(LauncherSettings())
