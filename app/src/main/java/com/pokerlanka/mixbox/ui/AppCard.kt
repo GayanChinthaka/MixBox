@@ -25,8 +25,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
@@ -43,8 +43,6 @@ fun AppCard(
     app: AppEntry,
     label: String,
     customBanner: File?,
-    size: CardSize,
-    showLabel: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onFocused: () -> Unit,
@@ -56,12 +54,12 @@ fun AppCard(
     var focused by remember { mutableStateOf(false) }
     val accent = LocalAccent.current
 
-    Column(Modifier.width(size.widthDp.dp)) {
+    Column(Modifier.width(CardSize.widthDp.dp)) {
         Surface(
             onClick = onClick,
             onLongClick = onLongClick,
             modifier = modifier
-                .size(size.widthDp.dp, size.heightDp.dp)
+                .size(CardSize.widthDp.dp, CardSize.heightDp.dp)
                 .onFocusChanged {
                     focused = it.isFocused
                     if (it.isFocused) onFocused()
@@ -77,24 +75,22 @@ fun AppCard(
                 pressedContainerColor = Pal.surface,
             ),
         ) {
-            CardArtContent(art, label, innerLabel = !showLabel)
+            CardArtContent(art, label, iconSize = (CardSize.heightDp * 0.5f).dp)
         }
-        if (showLabel) {
-            Text(
-                text = label,
-                fontSize = 16.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = if (focused) Pal.text else Pal.textDim,
-                fontWeight = if (focused) FontWeight.Medium else FontWeight.Normal,
-                modifier = Modifier.fillMaxWidth().padding(top = 14.dp, start = 2.dp),
-            )
-        }
+        Text(
+            text = label,
+            fontSize = 16.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = if (focused) Pal.text else Pal.textDim,
+            fontWeight = if (focused) FontWeight.Medium else FontWeight.Normal,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 2.dp),
+        )
     }
 }
 
 @Composable
-private fun CardArtContent(art: CardArt?, label: String, innerLabel: Boolean) {
+private fun CardArtContent(art: CardArt?, label: String, iconSize: Dp) {
     when {
         art?.banner != null -> Image(
             art.banner, contentDescription = label,
@@ -104,17 +100,7 @@ private fun CardArtContent(art: CardArt?, label: String, innerLabel: Boolean) {
             val base = Color(art.color)
             val brush = Brush.linearGradient(listOf(lerp(base, Color.White, 0.10f), lerp(base, Color.Black, 0.55f)))
             Box(Modifier.fillMaxSize().background(brush)) {
-                Image(
-                    art.icon, contentDescription = label,
-                    modifier = Modifier.align(if (innerLabel) Alignment.Center else Alignment.Center).padding(bottom = if (innerLabel) 18.dp else 0.dp).size(56.dp),
-                )
-                if (innerLabel) {
-                    Text(
-                        label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = Color.White, textAlign = TextAlign.Center,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                    )
-                }
+                Image(art.icon, contentDescription = label, modifier = Modifier.align(Alignment.Center).size(iconSize))
             }
         }
         else -> Box(Modifier.fillMaxSize().background(Pal.surfaceHi))

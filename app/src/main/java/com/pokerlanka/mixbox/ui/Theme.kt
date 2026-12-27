@@ -18,17 +18,7 @@ object Pal {
     val chip = Color(0x1FFFFFFF)
 }
 
-val Accents = listOf(
-    Color(0xFF4FD1C5), // teal
-    Color(0xFFF6AD55), // amber
-    Color(0xFFB794F4), // violet
-    Color(0xFFF687B3), // rose
-    Color(0xFF63B3ED), // sky
-    Color(0xFF9AE6B4), // mint
-)
-val AccentNames = listOf("Teal", "Amber", "Violet", "Rose", "Sky", "Mint")
-
-val LocalAccent = staticCompositionLocalOf { Accents[0] }
+val LocalAccent = staticCompositionLocalOf { Color(0xFF63B3ED) }
 
 val CardShape = RoundedCornerShape(12.dp)
 
@@ -51,8 +41,8 @@ fun MixBoxTheme(accent: Color, content: @Composable () -> Unit) {
     }
 }
 
-enum class CardSize(val widthDp: Int, val label: String) {
-    SMALL(164, "Small"), MEDIUM(200, "Medium"), LARGE(240, "Large");
-
-    val heightDp get() = widthDp * 9 / 16
+/** One fixed card size: 112 x 63 dp (16:9). */
+object CardSize {
+    const val widthDp = 112
+    const val heightDp = 63
 }

@@ -47,7 +47,19 @@ adb uninstall com.pokerlanka.mixbox     # removes the launcher and all its setti
 | Home | Go to the first favourite (when MixBox is the Home app) |
 | Up from the first row | Top bar: Wi-Fi settings, TV settings, launcher settings |
 
+The top bar can show the Wi-Fi network name: turn on **Wi-Fi network name** in the launcher settings. Android gives the name only to apps with the location permission, so MixBox asks for it then. Bluetooth shows the name of connected headphones or speakers; the remote control is not listed.
+
 Images for wallpapers and banners: put them in `Pictures` or `Download` on the TV (USB drive, or an app such as Send Files to TV), then allow storage access in the picker. Without that permission, the picker shows only `Android/data/com.pokerlanka.mixbox/files/Pictures`.
+
+## Changes
+
+**1.0.1**
+
+- App cards have one fixed size, about 20% smaller than the old Small size.
+- The top bar can show the Wi-Fi network name and the name of connected Bluetooth headphones or speakers.
+- Removed settings: card size, dim, accent colour and app labels. Labels are always shown. The highlight colour follows the wallpaper. Photo wallpapers get a fixed 30% shade, so that text stays readable.
+
+**1.0.0** — first release.
 
 ## Code map
 
@@ -57,7 +69,7 @@ Images for wallpapers and banners: put them in `Pictures` or `Download` on the T
 | `data/LauncherSettings.kt`, `LauncherPrefs.kt` | Everything saved, as one JSON value in DataStore |
 | `image/CardArtLoader.kt` | TV banner, or icon + colour from the icon (Palette), in an LRU cache |
 | `image/ImageStore.kt`, `Bitmaps.kt` | Copies picked images; blurs the wallpaper once and caches it (pure Kotlin, no RenderScript) |
-| `status/DeviceStatus.kt` | Network, VPN, Bluetooth and RAM for the top bar |
+| `status/DeviceStatus.kt`, `BluetoothAudio.kt` | Network, VPN, Bluetooth and RAM for the top bar |
 | `ui/HomeScreen.kt` | Rows, focus handling, edit actions |
 | `ui/SettingsScreen.kt`, `ui/ImagePicker.kt` | Settings, hidden apps, the built-in image picker |
 | `ui/Glyphs.kt` | Top bar icons drawn in code (no icon library) |

@@ -19,17 +19,22 @@ import androidx.compose.ui.platform.LocalContext
 import com.pokerlanka.mixbox.data.LauncherSettings
 import com.pokerlanka.mixbox.launcherApp
 
-data class Gradient(val id: String, val name: String, val colors: List<Color>)
+data class Gradient(val id: String, val name: String, val colors: List<Color>, val accent: Color)
 
 val Gradients = listOf(
-    Gradient("g0", "Midnight", listOf(Color(0xFF16213A), Color(0xFF111827), Color(0xFF1C1830))),
-    Gradient("g1", "Deep sea", listOf(Color(0xFF0B2A3A), Color(0xFF0D2230), Color(0xFF071318))),
-    Gradient("g2", "Aubergine", listOf(Color(0xFF2B1638), Color(0xFF1E1129), Color(0xFF110A17))),
-    Gradient("g3", "Forest", listOf(Color(0xFF15301F), Color(0xFF102318), Color(0xFF09120D))),
-    Gradient("g4", "Ember", listOf(Color(0xFF3A1D14), Color(0xFF241410), Color(0xFF110A08))),
+    Gradient("g0", "Midnight", listOf(Color(0xFF16213A), Color(0xFF111827), Color(0xFF1C1830)), Color(0xFF63B3ED)),
+    Gradient("g1", "Deep sea", listOf(Color(0xFF0B2A3A), Color(0xFF0D2230), Color(0xFF071318)), Color(0xFF4FD1C5)),
+    Gradient("g2", "Aubergine", listOf(Color(0xFF2B1638), Color(0xFF1E1129), Color(0xFF110A17)), Color(0xFFB794F4)),
+    Gradient("g3", "Forest", listOf(Color(0xFF15301F), Color(0xFF102318), Color(0xFF09120D)), Color(0xFF9AE6B4)),
+    Gradient("g4", "Ember", listOf(Color(0xFF3A1D14), Color(0xFF241410), Color(0xFF110A08)), Color(0xFFF6AD55)),
 )
 
 fun gradientFor(id: String) = Gradients.firstOrNull { it.id == id } ?: Gradients[0]
+
+/** The accent colour follows the wallpaper. */
+fun accentFor(settings: LauncherSettings): Color =
+    if (settings.wallpaper == LauncherSettings.WALLPAPER_IMAGE && settings.wallpaperAccent != 0) Color(settings.wallpaperAccent)
+    else gradientFor(settings.wallpaper).accent
 
 @Composable
 fun Wallpaper(settings: LauncherSettings) {
@@ -47,6 +52,7 @@ fun Wallpaper(settings: LauncherSettings) {
             val g = gradientFor(if (useImage) "g0" else settings.wallpaper)
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(g.colors)))
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.dim.coerceIn(0, 90) / 100f)))
+        // A fixed shade over photos only, so that white text stays readable. The gradients are dark already.
+        if (useImage && img != null) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
     }
 }

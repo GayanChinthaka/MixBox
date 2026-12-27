@@ -14,11 +14,10 @@ data class LauncherSettings(
     /** "g0".."g4" for a built-in gradient, or [WALLPAPER_IMAGE]. */
     val wallpaper: String = "g0",
     val wallpaperVersion: Long = 0,
-    val dim: Int = 30,
     val blur: Int = 0,
-    val cardSize: Int = 1,
-    val showLabels: Boolean = true,
-    val accent: Int = 0,
+    /** Accent colour taken from the picked wallpaper image (ARGB). 0 when there is none. */
+    val wallpaperAccent: Int = 0,
+    val showWifiName: Boolean = false,
     val seeded: Boolean = false,
 ) {
     fun labelFor(app: AppEntry): String = labels[app.packageName] ?: app.label
@@ -31,11 +30,9 @@ data class LauncherSettings(
         put("banners", JSONObject(banners as Map<*, *>))
         put("wallpaper", wallpaper)
         put("wallpaperVersion", wallpaperVersion)
-        put("dim", dim)
         put("blur", blur)
-        put("cardSize", cardSize)
-        put("showLabels", showLabels)
-        put("accent", accent)
+        put("wallpaperAccent", wallpaperAccent)
+        put("showWifiName", showWifiName)
         put("seeded", seeded)
     }.toString()
 
@@ -53,11 +50,9 @@ data class LauncherSettings(
                 banners = o.optJSONObject("banners").stringMap(),
                 wallpaper = o.optString("wallpaper", d.wallpaper),
                 wallpaperVersion = o.optLong("wallpaperVersion", 0),
-                dim = o.optInt("dim", d.dim),
                 blur = o.optInt("blur", d.blur),
-                cardSize = o.optInt("cardSize", d.cardSize).coerceIn(0, 2),
-                showLabels = o.optBoolean("showLabels", d.showLabels),
-                accent = o.optInt("accent", d.accent),
+                wallpaperAccent = o.optInt("wallpaperAccent", 0),
+                showWifiName = o.optBoolean("showWifiName", false),
                 seeded = o.optBoolean("seeded", false),
             )
         }.getOrDefault(LauncherSettings())

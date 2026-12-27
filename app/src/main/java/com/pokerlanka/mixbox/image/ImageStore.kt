@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.ColorUtils
+import androidx.palette.graphics.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -16,14 +18,26 @@ class ImageStore(private val context: Context) {
 
     fun bannerFile(name: String) = File(bannerDir, name)
 
-    suspend fun importWallpaper(uri: Uri): Boolean = withContext(Dispatchers.IO) {
-        val src = decodeSampled(context, uri, WP_W, WP_H) ?: return@withContext false
+    /** Saves the picked wallpaper. Returns the accent colour taken from it, or null if the image could not be read. */
+    suspend fun importWallpaper(uri: Uri): Int? = withContext(Dispatchers.IO) {
+        val src = decodeSampled(context, uri, WP_W, WP_H) ?: return@withContext null
         val out = centerCrop(src, WP_W, WP_H)
         src.recycle()
+        val accent = accentFrom(out)
         save(out, wallpaperFile)
         out.recycle()
         context.cacheDir.listFiles { f -> f.name.startsWith("wp_blur_") }?.forEach { it.delete() }
-        true
+        accent
+    }
+
+    /** A bright, saturated colour from the image, light enough to show on the dark UI. */
+    private fun accentFrom(bmp: Bitmap): Int {
+        val p = Palette.from(bmp).maximumColorCount(16).generate()
+        val swatch = p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch ?: p.dominantSwatch
+        val hsl = swatch?.hsl?.copyOf() ?: return 0xFF63B3ED.toInt()
+        hsl[1] = hsl[1].coerceAtLeast(0.45f)
+        hsl[2] = hsl[2].coerceIn(0.62f, 0.78f)
+        return ColorUtils.HSLToColor(hsl)
     }
 
     /** Returns the stored file name, or null if the image could not be read. */

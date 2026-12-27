@@ -23,7 +23,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.pokerlanka.mixbox.data.AppEntry
 import com.pokerlanka.mixbox.data.LauncherSettings
-import com.pokerlanka.mixbox.ui.Accents
 import com.pokerlanka.mixbox.ui.HiddenAppsScreen
 import com.pokerlanka.mixbox.ui.HomeScreen
 import com.pokerlanka.mixbox.ui.ImagePicker
@@ -31,6 +30,7 @@ import com.pokerlanka.mixbox.ui.Pal
 import com.pokerlanka.mixbox.ui.MixBoxTheme
 import com.pokerlanka.mixbox.ui.SettingsScreen
 import com.pokerlanka.mixbox.ui.Wallpaper
+import com.pokerlanka.mixbox.ui.accentFor
 
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
@@ -95,7 +95,7 @@ private fun LauncherRoot(homeSignal: Int) {
         }
     }
 
-    MixBoxTheme(Accents[s.accent.coerceIn(0, Accents.lastIndex)]) {
+    MixBoxTheme(accentFor(s)) {
         Box(Modifier.fillMaxSize()) {
             Wallpaper(s)
             when (val sc = screen) {
@@ -121,9 +121,11 @@ private fun LauncherRoot(homeSignal: Int) {
                     title = "Choose a wallpaper",
                     onBack = { screen = Screen.Settings },
                     onPicked = { uri ->
-                        val ok = app.images.importWallpaper(uri)
-                        if (ok) app.prefs.update { it.copy(wallpaper = LauncherSettings.WALLPAPER_IMAGE, wallpaperVersion = System.currentTimeMillis()) }
-                        ok
+                        val accent = app.images.importWallpaper(uri)
+                        if (accent != null) app.prefs.update {
+                            it.copy(wallpaper = LauncherSettings.WALLPAPER_IMAGE, wallpaperVersion = System.currentTimeMillis(), wallpaperAccent = accent)
+                        }
+                        accent != null
                     },
                 )
                 is Screen.PickBanner -> ImagePicker(

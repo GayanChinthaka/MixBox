@@ -68,7 +68,6 @@ fun HomeScreen(
         val idx = settings.order.withIndex().associate { it.value to it.index }
         visible.sortedWith(compareBy<AppEntry>({ idx[it.packageName] ?: Int.MAX_VALUE }, { settings.labelFor(it).lowercase() }))
     }
-    val size = CardSize.entries[settings.cardSize.coerceIn(0, 2)]
 
     val requesters = remember { HashMap<String, FocusRequester>() }
     fun req(key: String) = requesters.getOrPut(key) { FocusRequester() }
@@ -139,7 +138,7 @@ fun HomeScreen(
     BackHandler(enabled = editing == null && renaming == null) { focusFirst() }
 
     Column(Modifier.fillMaxSize().padding(top = 27.dp)) {
-        TopBar(onOpenLauncherSettings = onOpenSettings, modifier = Modifier.padding(horizontal = 48.dp))
+        TopBar(showWifiName = settings.showWifiName, onOpenLauncherSettings = onOpenSettings, modifier = Modifier.padding(horizontal = 48.dp))
         Spacer(Modifier.height(12.dp))
         LazyColumn(state = columnState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 27.dp)) {
             item(key = "fav") {
@@ -150,7 +149,6 @@ fun HomeScreen(
                     state = favState,
                     emptyHint = "Long-press OK on any app below to add it here",
                     settings = settings,
-                    size = size,
                     req = ::req,
                     onLastFocus = onLastFocus,
                     onLaunch = { ctx.startSafely(it.launchIntent()) },
@@ -165,7 +163,6 @@ fun HomeScreen(
                     state = allState,
                     emptyHint = "No apps",
                     settings = settings,
-                    size = size,
                     req = ::req,
                     onLastFocus = onLastFocus,
                     onLaunch = { ctx.startSafely(it.launchIntent()) },
@@ -268,7 +265,6 @@ private fun AppRow(
     state: LazyListState,
     emptyHint: String,
     settings: LauncherSettings,
-    size: CardSize,
     req: (String) -> FocusRequester,
     onLastFocus: (String) -> Unit,
     onLaunch: (AppEntry) -> Unit,
@@ -289,7 +285,7 @@ private fun AppRow(
                 state = state,
                 modifier = Modifier.fillMaxWidth().focusRestorer(),
                 contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 16.dp, bottom = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(22.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 items(apps, key = { it.packageName }) { app ->
                     val key = kind.prefix + app.packageName
@@ -297,8 +293,6 @@ private fun AppRow(
                         app = app,
                         label = settings.labelFor(app),
                         customBanner = settings.banners[app.packageName]?.let(images::bannerFile),
-                        size = size,
-                        showLabel = settings.showLabels,
                         onClick = { onLaunch(app) },
                         onLongClick = { onEdit(app, kind) },
                         onFocused = { onLastFocus(key) },

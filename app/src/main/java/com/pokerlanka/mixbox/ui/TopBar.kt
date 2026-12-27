@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -50,7 +52,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TopBar(onOpenLauncherSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun TopBar(showWifiName: Boolean, onOpenLauncherSettings: () -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -66,7 +68,7 @@ fun TopBar(onOpenLauncherSettings: () -> Unit, modifier: Modifier = Modifier) {
             }
         }
     }
-    LaunchedEffect(lifecycle) {
+    LaunchedEffect(lifecycle, showWifiName) {
         inputs = withContext(Dispatchers.IO) {
             runCatching {
                 ctx.getSystemService(TvInputManager::class.java)?.tvInputList.orEmpty()
@@ -75,7 +77,7 @@ fun TopBar(onOpenLauncherSettings: () -> Unit, modifier: Modifier = Modifier) {
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                status = withContext(Dispatchers.IO) { readDeviceStatus(ctx) }
+                status = withContext(Dispatchers.IO) { readDeviceStatus(ctx, showWifiName) }
                 delay(3_000)
             }
         }
@@ -139,14 +141,30 @@ private fun StatusIcons(s: DeviceStatus) {
                 Text(" VPN", fontSize = 13.sp, color = Pal.text)
             }
         }
-        if (s.btOn) GlyphIcon(Glyph.BLUETOOTH, tint = if (s.btAudio) Pal.text else Pal.textDim.copy(alpha = 0.6f))
+        if (s.btOn) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GlyphIcon(Glyph.BLUETOOTH, tint = if (s.btAudio) Pal.text else Pal.textDim.copy(alpha = 0.6f))
+                s.btDeviceName?.let { StatusName(it) }
+            }
+        }
         when (s.net) {
-            NetKind.WIFI -> GlyphIcon(Glyph.WIFI, level = s.wifiLevel, tint = Pal.text)
+            NetKind.WIFI -> Row(verticalAlignment = Alignment.CenterVertically) {
+                GlyphIcon(Glyph.WIFI, level = s.wifiLevel, tint = Pal.text)
+                s.wifiName?.let { StatusName(it) }
+            }
             NetKind.ETHERNET -> GlyphIcon(Glyph.ETHERNET, tint = Pal.text)
             NetKind.OTHER -> GlyphIcon(Glyph.WIFI, level = 3, tint = Pal.text)
             NetKind.NONE -> GlyphIcon(Glyph.NO_NET, tint = Pal.textDim)
         }
     }
+}
+
+@Composable
+private fun StatusName(name: String) {
+    Text(
+        name, fontSize = 15.sp, color = Pal.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 6.dp).widthIn(max = 180.dp),
+    )
 }
 
 @Composable
