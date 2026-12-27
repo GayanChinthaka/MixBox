@@ -2,7 +2,7 @@
 
 An ad-free, lightweight home launcher for Android TV, made for the Xiaomi Mi Box 4 (Android 9, 2 GB RAM). The specification is in [docs/spec.md](docs/spec.md).
 
-Package: `com.pokerlanka.mixbox` · No `INTERNET` permission · No analytics.
+Package: `com.pokerlanka.mixbox` · No ads · No analytics. The internet is used only to download the pictures of the movie and show rows on Home.
 
 ## Build
 
@@ -41,15 +41,33 @@ adb uninstall com.pokerlanka.mixbox     # removes the launcher and all its setti
 
 | Remote | What it does |
 |---|---|
-| OK | Open the app |
+| OK | Open the app, movie or show |
 | Long-press OK | On Home: Remove, Move left, Move right. On Apps: Add to Home (for apps not on Home yet), App info, Uninstall. Apps is always in alphabetical order |
 | Back | On Apps: go to Home. On Home: go to the first favourite |
+| Down | On Home: the rows of your apps, and **Customize Home** at the bottom |
 | Home | Go to the first favourite (when MixBox is the Home app) |
 | Up | The **Home \| Apps** tabs (favourites, or all apps), Wi-Fi settings, TV settings, launcher settings |
 
 Images for wallpapers: put them in `Pictures` or `Download` on the TV (USB drive, or an app such as Send Files to TV), then allow storage access in the picker. Without that permission, the picker shows only `Android/data/com.pokerlanka.mixbox/files/Pictures`.
 
+## Rows on Home
+
+Below **Favourite Apps**, Home shows the rows that apps publish for the Android TV home screen, for example *MixFlix: Continue Watching*. MixBox reads them from Android's TV provider. For this, press OK once on **Show movies and shows from your apps** and allow it (`READ_TV_LISTINGS`).
+
+- **Customize Home**, at the bottom of Home, turns rows on and off and changes their order.
+- Dialog Play publishes no rows. MixBox shows shortcuts to its Live TV, Catch-up and On demand pages instead.
+- MixTube publishes no rows yet. Its rows will appear here without a change in MixBox when it does.
+
 ## Changes
+
+**2.0.0**
+
+- Home shows the rows of your apps, with posters, below Favourite Apps. Customize Home chooses the rows and their order.
+- The last card of Favourite Apps, **+**, adds and removes favourites.
+- The name of the selected app, movie or show appears under its card, also when App names is off.
+- Text, cards and spacing are smaller, like the standard Android TV home screen. In movie rows the selected card stays at the left and the row moves.
+- The selected card has a real neon glow that fades out evenly, and a drop shadow.
+- New permissions: `READ_TV_LISTINGS` and `READ_EPG_DATA` to read the rows, and `INTERNET` to download their pictures.
 
 **1.2.0**
 
@@ -84,10 +102,15 @@ Images for wallpapers: put them in `Pictures` or `Download` on the TV (USB drive
 | Path | What |
 |---|---|
 | `data/AppRepository.kt` | Installed apps, updated on install / update / remove |
+| `data/TvRows.kt` | The rows that apps publish for Home, and the Dialog Play shortcuts |
 | `data/LauncherSettings.kt`, `LauncherPrefs.kt` | Everything saved, as one JSON value in DataStore |
 | `image/CardArtLoader.kt` | TV banner, or icon + colour from the icon (Palette), in an LRU cache |
 | `image/ImageStore.kt`, `Bitmaps.kt` | Copies picked images; blurs the wallpaper once and caches it (pure Kotlin, no RenderScript) |
+| `image/PosterLoader.kt` | Downloads the pictures of the rows. The only code that uses the internet |
 | `status/DeviceStatus.kt` | VPN and RAM for the top bar |
-| `ui/HomeScreen.kt` | Home and Apps tabs and pages, focus handling, edit actions |
+| `ui/HomeScreen.kt` | Home and Apps tabs, focus handling, edit actions |
+| `ui/HomePage.kt`, `ui/ProgramCard.kt` | The rows on Home and their cards |
+| `ui/FocusCard.kt` | The card behind all cards: growth, glow, shadow |
+| `ui/CustomizeScreen.kt` | Customize Home, and adding favourites with + |
 | `ui/SettingsScreen.kt`, `ui/ImagePicker.kt` | Settings, hidden apps, the built-in image picker |
 | `ui/Glyphs.kt` | Top bar icons drawn in code (no icon library) |

@@ -110,7 +110,7 @@ fun EditMenu(
                 }
                 .width(160.dp)
                 .clip(MenuShape)
-                .background(Pal.surface.copy(alpha = 0.78f))
+                .background(Pal.surface.copy(alpha = 0.97f))
                 .border(1.dp, Color.White.copy(alpha = 0.10f), MenuShape)
                 .padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),

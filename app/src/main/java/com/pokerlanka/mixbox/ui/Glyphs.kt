@@ -19,7 +19,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Small icons drawn in code, so the app needs no icon library. */
-enum class Glyph { WIFI, VPN, GEAR, TUNE, INPUT, PLUS, MINUS, ARROW_LEFT, ARROW_RIGHT, INFO, TRASH }
+enum class Glyph { WIFI, VPN, GEAR, TUNE, INPUT, PLUS, MINUS, ARROW_LEFT, ARROW_RIGHT, INFO, TRASH, PLAY }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, size: Dp = 22.dp, tint: Color = LocalContentColor.current, level: Int = 3) {
@@ -74,6 +74,12 @@ private fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, level: Int) {
         Glyph.PLUS -> {
             line(0.22f, 0.5f, 0.78f, 0.5f)
             line(0.5f, 0.22f, 0.5f, 0.78f)
+        }
+        Glyph.PLAY -> {
+            drawRoundRect(tint, p(0.1f, 0.2f), Size(0.8f * s, 0.6f * s), CornerRadius(0.1f * s), style = stroke)
+            line(0.43f, 0.38f, 0.43f, 0.62f)
+            line(0.43f, 0.38f, 0.62f, 0.5f)
+            line(0.43f, 0.62f, 0.62f, 0.5f)
         }
         Glyph.MINUS -> line(0.22f, 0.5f, 0.78f, 0.5f)
         Glyph.ARROW_LEFT -> {

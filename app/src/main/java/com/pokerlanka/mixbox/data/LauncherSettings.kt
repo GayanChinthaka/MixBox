@@ -19,6 +19,10 @@ data class LauncherSettings(
     val showLabels: Boolean = false,
     /** Network speed in bits per second (Mbps) instead of bytes per second (KB/s, MB/s). */
     val speedInBits: Boolean = false,
+    /** Keys of the Home rows below the favourites, top to bottom. */
+    val rowOrder: List<String> = emptyList(),
+    /** Home rows that the user turned on or off. Other rows use their default. */
+    val rowShown: Map<String, Boolean> = emptyMap(),
     val seeded: Boolean = false,
 ) {
     fun labelFor(app: AppEntry): String = labels[app.packageName] ?: app.label
@@ -34,6 +38,8 @@ data class LauncherSettings(
         put("wallpaperAccent", wallpaperAccent)
         put("showLabels", showLabels)
         put("speedInBits", speedInBits)
+        put("rowOrder", JSONArray(rowOrder))
+        put("rowShown", JSONObject(rowShown as Map<*, *>))
         put("seeded", seeded)
     }.toString()
 
@@ -54,6 +60,8 @@ data class LauncherSettings(
                 wallpaperAccent = o.optInt("wallpaperAccent", 0),
                 showLabels = o.optBoolean("showLabels", false),
                 speedInBits = o.optBoolean("speedInBits", false),
+                rowOrder = o.optJSONArray("rowOrder").strings(),
+                rowShown = o.optJSONObject("rowShown")?.let { m -> m.keys().asSequence().associateWith { m.getBoolean(it) } }.orEmpty(),
                 seeded = o.optBoolean("seeded", false),
             )
         }.getOrDefault(LauncherSettings())

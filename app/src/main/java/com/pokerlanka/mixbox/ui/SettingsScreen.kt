@@ -41,6 +41,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onPickWallpaper: () -> Unit,
     onHiddenApps: () -> Unit,
+    onCustomize: () -> Unit,
     update: ((LauncherSettings) -> LauncherSettings) -> Unit,
 ) {
     val images = LocalContext.current.launcherApp.images
@@ -90,7 +91,8 @@ fun SettingsScreen(
                         RowText("Network speed", if (settings.speedInBits) "Mbps (bits)" else "KB/s (bytes)", arrows = true)
                     }
                 }
-                item { Section("Apps") }
+                item { Section("Home and apps") }
+                item { MenuRow(onClick = onCustomize) { RowText("Customize Home") } }
                 item { MenuRow(onClick = onHiddenApps) { RowText("Hidden apps", "${settings.hidden.size}") } }
                 item { MenuRow(onClick = { confirmReset = true }) { RowText("Reset to default") } }
                 item {
@@ -108,7 +110,7 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("Reset everything?", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Pal.text)
-                Text("Favourites, order, names, hidden apps, banners and wallpaper go back to the defaults.", fontSize = 16.sp, color = Pal.textDim)
+                Text("Favourites, Home rows, order, names, hidden apps, banners and wallpaper go back to the defaults.", fontSize = 16.sp, color = Pal.textDim)
                 MenuRow(onClick = { confirmReset = false }) { RowText("Cancel") }
                 MenuRow(Modifier.focusRequester(yes), onClick = {
                     settings.banners.values.forEach(images::deleteBanner)

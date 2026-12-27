@@ -90,18 +90,18 @@ fun TopBar(speedInBits: Boolean, onOpenLauncherSettings: () -> Unit, tabs: @Comp
 
     Column(modifier.fillMaxWidth()) {
         // Row 1: information only, never focusable. Time and date on the left, network and memory on the right.
-        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(time, fontSize = 34.sp, fontWeight = FontWeight.Light, color = Pal.text, maxLines = 1, softWrap = false)
-            if (amPm.isNotEmpty()) Text(" $amPm", fontSize = 16.sp, color = Pal.textDim, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 10.dp))
-            Text("   $date", fontSize = 18.sp, color = Pal.textDim, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 8.dp))
+        Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(time, fontSize = 20.sp, fontWeight = FontWeight.Normal, color = Pal.text, maxLines = 1, softWrap = false)
+            if (amPm.isNotEmpty()) Text(" $amPm", fontSize = 11.sp, color = Pal.textDim, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 5.dp))
+            Text("   $date", fontSize = 12.sp, color = Pal.textDim, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.weight(1f))
             StatusIcons(status)
             Spacer(Modifier.width(12.dp))
             NetSpeed(status, speedInBits)
-            Text("   ·   ", fontSize = 16.sp, color = Pal.textDim.copy(alpha = 0.6f))
+            Text("   ·   ", fontSize = 11.sp, color = Pal.textDim.copy(alpha = 0.6f))
             RamUsage(status)
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(6.dp))
         // Row 2: navigation. Home | Apps on the left, buttons on the right.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             tabs()
@@ -143,8 +143,8 @@ private fun StatusIcons(s: DeviceStatus) {
                 Modifier.background(LocalAccent.current.copy(alpha = 0.22f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlyphIcon(Glyph.VPN, size = 16.dp, tint = Pal.text)
-                Text(" VPN", fontSize = 13.sp, color = Pal.text)
+                GlyphIcon(Glyph.VPN, size = 12.dp, tint = Pal.text)
+                Text(" VPN", fontSize = 11.sp, color = Pal.text)
             }
         }
     }
@@ -165,11 +165,11 @@ private val UploadBlue = Color(0xFF60A5FA)
 private fun NetSpeed(s: DeviceStatus, bits: Boolean) {
     if (s.downBps < 0) return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("↓", fontSize = 16.sp, color = DownloadGreen, fontWeight = FontWeight.SemiBold)
-        Text(" ${speed(s.downBps, bits)}", fontSize = 16.sp, color = Pal.text, maxLines = 1, softWrap = false)
+        Text("↓", fontSize = 12.sp, color = DownloadGreen, fontWeight = FontWeight.SemiBold)
+        Text(" ${speed(s.downBps, bits)}", fontSize = 12.sp, color = Pal.text, maxLines = 1, softWrap = false)
         Spacer(Modifier.width(14.dp))
-        Text("↑", fontSize = 16.sp, color = UploadBlue, fontWeight = FontWeight.SemiBold)
-        Text(" ${speed(s.upBps, bits)}", fontSize = 16.sp, color = Pal.text, maxLines = 1, softWrap = false)
+        Text("↑", fontSize = 12.sp, color = UploadBlue, fontWeight = FontWeight.SemiBold)
+        Text(" ${speed(s.upBps, bits)}", fontSize = 12.sp, color = Pal.text, maxLines = 1, softWrap = false)
     }
 }
 
@@ -177,9 +177,9 @@ private fun NetSpeed(s: DeviceStatus, bits: Boolean) {
 private fun RamUsage(s: DeviceStatus) {
     if (s.ramTotalGb <= 0f) return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("RAM ", fontSize = 16.sp, color = Pal.textDim, maxLines = 1, softWrap = false)
-        Text(String.format(Locale.US, "%.2f", s.ramUsedGb), fontSize = 16.sp, color = Pal.text, maxLines = 1, softWrap = false)
-        Text(String.format(Locale.US, " / %.2f GB", s.ramTotalGb), fontSize = 16.sp, color = Pal.textDim, maxLines = 1, softWrap = false)
+        Text("RAM ", fontSize = 12.sp, color = Pal.textDim, maxLines = 1, softWrap = false)
+        Text(String.format(Locale.US, "%.2f", s.ramUsedGb), fontSize = 12.sp, color = Pal.text, maxLines = 1, softWrap = false)
+        Text(String.format(Locale.US, " / %.2f GB", s.ramTotalGb), fontSize = 12.sp, color = Pal.textDim, maxLines = 1, softWrap = false)
     }
 }
 
@@ -188,7 +188,7 @@ private fun TopButton(glyph: Glyph, onClick: () -> Unit) {
     val accent = LocalAccent.current
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(46.dp),
+        modifier = Modifier.size(34.dp),
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
         colors = ClickableSurfaceDefaults.colors(
@@ -200,6 +200,6 @@ private fun TopButton(glyph: Glyph, onClick: () -> Unit) {
             pressedContentColor = Color.Black,
         ),
     ) {
-        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { GlyphIcon(glyph, size = 22.dp) }
+        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) { GlyphIcon(glyph, size = 17.dp) }
     }
 }

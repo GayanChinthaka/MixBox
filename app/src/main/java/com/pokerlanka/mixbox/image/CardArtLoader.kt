@@ -34,6 +34,12 @@ class CardArtLoader(private val context: Context) {
         cache.get(k) ?: build(app, custom).also { cache.put(k, it) }
     }
 
+    /** The app's icon and colour, also when the app has a banner. */
+    suspend fun loadIcon(app: AppEntry): CardArt = withContext(dispatcher) {
+        val k = "icon|${key(app, null)}"
+        cache.get(k) ?: iconArt(app).also { cache.put(k, it) }
+    }
+
     private fun build(app: AppEntry, custom: File?): CardArt {
         if (custom != null && custom.exists()) {
             decodeSampled(context, Uri.fromFile(custom), BANNER_W, BANNER_H)?.let { return it.toBannerArt() }

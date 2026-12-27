@@ -16,8 +16,8 @@ android {
         // Compose 1.13 needs API 24 or later. The Mi Box 4 is API 28.
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.2.0"
+        versionCode = 6
+        versionName = "2.0.0"
     }
 
     buildTypes {

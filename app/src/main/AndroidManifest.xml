@@ -9,6 +9,11 @@
     <!-- Built-in image picker for wallpapers and custom banners -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Home rows that apps publish (Continue Watching, Trending Movies). Asked for on Home. -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
+    <!-- Only to download the pictures of those rows. See image/PosterLoader.kt. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- "Uninstall" in the edit menu -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 

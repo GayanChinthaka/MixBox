@@ -5,7 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
@@ -20,7 +23,11 @@ object Pal {
 
 val LocalAccent = staticCompositionLocalOf { Color(0xFF63B3ED) }
 
-val CardShape = RoundedCornerShape(12.dp)
+val CardCorner = 6.dp
+val CardShape = RoundedCornerShape(CardCorner)
+
+/** Space left and right of everything on Home and Apps. */
+val SideSpace = 54.dp
 
 @Composable
 fun MixBoxTheme(accent: Color, content: @Composable () -> Unit) {
@@ -37,12 +44,13 @@ fun MixBoxTheme(accent: Color, content: @Composable () -> Unit) {
             border = accent,
         ),
     ) {
-        CompositionLocalProvider(LocalAccent provides accent, content = content)
+        // The default text style spaces letters and lines too widely for small text on a TV.
+        CompositionLocalProvider(LocalAccent provides accent, LocalTextStyle provides TextStyle(letterSpacing = 0.sp), content = content)
     }
 }
 
-/** One fixed card size: 112 x 63 dp (16:9). */
+/** One fixed card size: 96 x 54 dp (16:9). */
 object CardSize {
-    const val widthDp = 112
-    const val heightDp = 63
+    const val widthDp = 96
+    const val heightDp = 54
 }
