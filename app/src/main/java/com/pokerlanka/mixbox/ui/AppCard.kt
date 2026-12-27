@@ -43,6 +43,7 @@ fun AppCard(
     app: AppEntry,
     label: String,
     customBanner: File?,
+    showLabel: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onFocused: () -> Unit,
@@ -77,15 +78,17 @@ fun AppCard(
         ) {
             CardArtContent(art, label, iconSize = (CardSize.heightDp * 0.5f).dp)
         }
-        Text(
-            text = label,
-            fontSize = 16.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = if (focused) Pal.text else Pal.textDim,
-            fontWeight = if (focused) FontWeight.Medium else FontWeight.Normal,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 2.dp),
-        )
+        if (showLabel) {
+            Text(
+                text = label,
+                fontSize = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (focused) Pal.text else Pal.textDim,
+                fontWeight = if (focused) FontWeight.Medium else FontWeight.Normal,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 2.dp),
+            )
+        }
     }
 }
 

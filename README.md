@@ -43,15 +43,19 @@ adb uninstall com.pokerlanka.mixbox     # removes the launcher and all its setti
 |---|---|
 | OK | Open the app |
 | Long-press OK | Edit menu: favourites, move, rename, custom banner, hide, app info, uninstall |
-| Back on the home screen | Go to the first favourite |
+| Back | On Apps: go to Home. On Home: go to the first favourite |
 | Home | Go to the first favourite (when MixBox is the Home app) |
-| Up from the first row | Top bar: Wi-Fi settings, TV settings, launcher settings |
-
-The top bar can show the Wi-Fi network name: turn on **Wi-Fi network name** in the launcher settings. Android gives the name only to apps with the location permission, so MixBox asks for it then. Bluetooth shows the name of connected headphones or speakers; the remote control is not listed.
+| Up | Top bar: the **Home \| Apps** tabs (favourites, or all apps), Wi-Fi settings, TV settings, launcher settings |
 
 Images for wallpapers and banners: put them in `Pictures` or `Download` on the TV (USB drive, or an app such as Send Files to TV), then allow storage access in the picker. Without that permission, the picker shows only `Android/data/com.pokerlanka.mixbox/files/Pictures`.
 
 ## Changes
+
+**1.1.0**
+
+- **Home | Apps** tabs at the top left: Home shows the favourites, Apps shows all apps. The time and date move to the top right corner.
+- The App names setting is back (off by default).
+- The Wi-Fi and Bluetooth icons are gone from the top bar, and with them the Wi-Fi name setting and the location and Bluetooth permissions.
 
 **1.0.1**
 
@@ -69,7 +73,7 @@ Images for wallpapers and banners: put them in `Pictures` or `Download` on the T
 | `data/LauncherSettings.kt`, `LauncherPrefs.kt` | Everything saved, as one JSON value in DataStore |
 | `image/CardArtLoader.kt` | TV banner, or icon + colour from the icon (Palette), in an LRU cache |
 | `image/ImageStore.kt`, `Bitmaps.kt` | Copies picked images; blurs the wallpaper once and caches it (pure Kotlin, no RenderScript) |
-| `status/DeviceStatus.kt`, `BluetoothAudio.kt` | Network, VPN, Bluetooth and RAM for the top bar |
-| `ui/HomeScreen.kt` | Rows, focus handling, edit actions |
+| `status/DeviceStatus.kt` | VPN and RAM for the top bar |
+| `ui/HomeScreen.kt` | Home and Apps tabs and pages, focus handling, edit actions |
 | `ui/SettingsScreen.kt`, `ui/ImagePicker.kt` | Settings, hidden apps, the built-in image picker |
 | `ui/Glyphs.kt` | Top bar icons drawn in code (no icon library) |

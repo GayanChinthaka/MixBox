@@ -17,7 +17,7 @@ data class LauncherSettings(
     val blur: Int = 0,
     /** Accent colour taken from the picked wallpaper image (ARGB). 0 when there is none. */
     val wallpaperAccent: Int = 0,
-    val showWifiName: Boolean = false,
+    val showLabels: Boolean = false,
     val seeded: Boolean = false,
 ) {
     fun labelFor(app: AppEntry): String = labels[app.packageName] ?: app.label
@@ -32,7 +32,7 @@ data class LauncherSettings(
         put("wallpaperVersion", wallpaperVersion)
         put("blur", blur)
         put("wallpaperAccent", wallpaperAccent)
-        put("showWifiName", showWifiName)
+        put("showLabels", showLabels)
         put("seeded", seeded)
     }.toString()
 
@@ -52,7 +52,7 @@ data class LauncherSettings(
                 wallpaperVersion = o.optLong("wallpaperVersion", 0),
                 blur = o.optInt("blur", d.blur),
                 wallpaperAccent = o.optInt("wallpaperAccent", 0),
-                showWifiName = o.optBoolean("showWifiName", false),
+                showLabels = o.optBoolean("showLabels", false),
                 seeded = o.optBoolean("seeded", false),
             )
         }.getOrDefault(LauncherSettings())

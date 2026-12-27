@@ -8,7 +8,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -20,7 +19,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Small icons drawn in code, so the app needs no icon library. */
-enum class Glyph { WIFI, ETHERNET, BLUETOOTH, VPN, GEAR, TUNE, INPUT, NO_NET }
+enum class Glyph { WIFI, VPN, GEAR, TUNE, INPUT }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, size: Dp = 22.dp, tint: Color = LocalContentColor.current, level: Int = 3) {
@@ -36,12 +35,12 @@ private fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, level: Int) {
         drawLine(c, p(x1, y1), p(x2, y2), strokeWidth = sw, cap = StrokeCap.Round)
 
     when (glyph) {
-        Glyph.WIFI, Glyph.NO_NET -> {
+        Glyph.WIFI -> {
             val cx = s / 2
             val cy = s * 0.84f
             for (i in 1..3) {
                 val r = s * 0.22f * i
-                val active = glyph == Glyph.WIFI && level >= i
+                val active = level >= i
                 drawArc(
                     color = if (active) tint else tint.copy(alpha = 0.3f),
                     startAngle = 225f, sweepAngle = 90f, useCenter = false,
@@ -49,23 +48,6 @@ private fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, level: Int) {
                 )
             }
             drawCircle(tint, radius = sw * 0.9f, center = Offset(cx, cy - sw * 0.3f))
-            if (glyph == Glyph.NO_NET) line(0.2f, 0.2f, 0.8f, 0.8f)
-        }
-        Glyph.ETHERNET -> {
-            drawRoundRect(tint, p(0.36f, 0.1f), Size(0.28f * s, 0.22f * s), CornerRadius(sw / 2), style = stroke)
-            line(0.5f, 0.32f, 0.5f, 0.5f)
-            line(0.2f, 0.5f, 0.8f, 0.5f)
-            for (x in listOf(0.2f, 0.5f, 0.8f)) {
-                line(x, 0.5f, x, 0.64f)
-                drawRoundRect(tint, p(x - 0.1f, 0.66f), Size(0.2f * s, 0.2f * s), CornerRadius(sw / 2), style = stroke)
-            }
-        }
-        Glyph.BLUETOOTH -> {
-            val path = Path().apply {
-                moveTo(0.28f * s, 0.32f * s); lineTo(0.7f * s, 0.68f * s); lineTo(0.5f * s, 0.86f * s)
-                lineTo(0.5f * s, 0.14f * s); lineTo(0.7f * s, 0.32f * s); lineTo(0.28f * s, 0.68f * s)
-            }
-            drawPath(path, tint, style = stroke)
         }
         Glyph.VPN -> {
             drawArc(tint, 180f, 180f, false, p(0.33f, 0.14f), Size(0.34f * s, 0.5f * s), style = stroke)

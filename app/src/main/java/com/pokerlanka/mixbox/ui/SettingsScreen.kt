@@ -1,10 +1,6 @@
 package com.pokerlanka.mixbox.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,23 +57,7 @@ fun SettingsScreen(
     fun setWp(delta: Int) = update { it.copy(wallpaper = wpIds[wpIds.cycle(wpIndex, delta)]) }
     fun blur(delta: Int) = update { it.copy(blur = (it.blur + delta * 2).coerceIn(0, 20)) }
 
-    // Android shows the Wi-Fi network name only to apps with the location permission.
-    var wifiHint by remember { mutableStateOf<String?>(null) }
-    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        val ok = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        update { it.copy(showWifiName = ok) }
-        wifiHint = if (ok) null else "Location permission is off, so the network name cannot be read."
-    }
-    val ctx = LocalContext.current
-    val toggleWifiName = {
-        if (settings.showWifiName) {
-            update { it.copy(showWifiName = false) }
-        } else if (ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            update { it.copy(showWifiName = true) }
-        } else {
-            locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        }
-    }
+    val toggleLabels = { update { it.copy(showLabels = !it.showLabels) } }
 
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f))
@@ -99,17 +79,10 @@ fun SettingsScreen(
                         RowText("Blur (image wallpaper)", if (settings.blur == 0) "Off" else "${settings.blur}", arrows = true)
                     }
                 }
-                item { Section("Top bar") }
                 item {
-                    MenuRow(onClick = toggleWifiName, onLeft = toggleWifiName, onRight = toggleWifiName) {
-                        RowText("Wi-Fi network name", if (settings.showWifiName) "On" else "Off", arrows = true)
+                    MenuRow(onClick = toggleLabels, onLeft = toggleLabels, onRight = toggleLabels) {
+                        RowText("App names", if (settings.showLabels) "On" else "Off", arrows = true)
                     }
-                }
-                item {
-                    Text(
-                        wifiHint ?: "Needs the location permission. Bluetooth shows the name of connected headphones or speakers.",
-                        fontSize = 14.sp, color = Pal.textDim, modifier = Modifier.padding(start = 4.dp),
-                    )
                 }
                 item { Section("Apps") }
                 item { MenuRow(onClick = onHiddenApps) { RowText("Hidden apps", "${settings.hidden.size}") } }

@@ -3,20 +3,30 @@ package com.pokerlanka.mixbox.ui
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,19 +34,26 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import com.pokerlanka.mixbox.data.AppEntry
@@ -45,12 +62,16 @@ import com.pokerlanka.mixbox.launcherApp
 
 enum class RowKind(val prefix: String) { FAV("fav:"), ALL("all:") }
 
-@OptIn(ExperimentalComposeUiApi::class)
+/** The two pages behind the top bar tabs: Home shows the favourites, Apps shows all apps. */
+enum class Page { HOME, APPS }
+
 @Composable
 fun HomeScreen(
     apps: List<AppEntry>,
     settings: LauncherSettings,
     homeSignal: Int,
+    page: Page,
+    onPage: (Page) -> Unit,
     lastFocus: String?,
     onLastFocus: (String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -60,6 +81,7 @@ fun HomeScreen(
     val ctx = LocalContext.current
     val images = ctx.launcherApp.images
     val scope = rememberCoroutineScope()
+    val currentPage by rememberUpdatedState(page)
 
     val visible = remember(apps, settings.hidden) { apps.filter { it.packageName !in settings.hidden } }
     val byPkg = remember(visible) { visible.associateBy { it.packageName } }
@@ -68,58 +90,78 @@ fun HomeScreen(
         val idx = settings.order.withIndex().associate { it.value to it.index }
         visible.sortedWith(compareBy<AppEntry>({ idx[it.packageName] ?: Int.MAX_VALUE }, { settings.labelFor(it).lowercase() }))
     }
+    val currentFavs by rememberUpdatedState(favs)
+    val currentAll by rememberUpdatedState(all)
 
     val requesters = remember { HashMap<String, FocusRequester>() }
     fun req(key: String) = requesters.getOrPut(key) { FocusRequester() }
-    val columnState = rememberLazyListState()
+    val navHome = remember { FocusRequester() }
+    val navApps = remember { FocusRequester() }
     val favState = rememberLazyListState()
-    val allState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
 
     var editing by remember { mutableStateOf<Pair<AppEntry, RowKind>?>(null) }
-    var renaming by remember { mutableStateOf<AppEntry?>(null) }
+    var renaming by remember { mutableStateOf<Pair<AppEntry, RowKind>?>(null) }
     var pendingFocus by remember { mutableStateOf<String?>(null) }
 
-    fun firstKey(): String? = favs.firstOrNull()?.let { RowKind.FAV.prefix + it.packageName }
-        ?: all.firstOrNull()?.let { RowKind.ALL.prefix + it.packageName }
-
-    suspend fun focusKey(key: String?): Boolean {
-        if (key == null) return false
-        val (list, state, row) = if (key.startsWith(RowKind.FAV.prefix)) Triple(favs, favState, 0) else Triple(all, allState, 1)
-        val i = list.indexOfFirst { key.endsWith(":" + it.packageName) }
-        if (i < 0) return false
-        columnState.scrollToItem(row)
-        if (state.firstVisibleItemIndex > i || state.layoutInfo.visibleItemsInfo.none { it.index == i }) state.scrollToItem((i - 1).coerceAtLeast(0))
-        repeat(6) {
+    /** Requests focus twice: the list's focusRestorer sends focus that enters it to the card it had last. */
+    suspend fun requestTwice(key: String): Boolean {
+        repeat(8) {
             withFrameNanos { }
             if (runCatching { req(key).requestFocus() }.isSuccess) {
-                // The row's focusRestorer sends focus that enters the row to the card it had last.
-                // A second request, now from inside the row, lands on the card we asked for.
                 withFrameNanos { }
                 runCatching { req(key).requestFocus() }
-                // The two focus moves start two scroll animations. Set the final position directly.
-                withFrameNanos { }
-                columnState.scrollToItem(row)
-                state.scrollToItem((i - 1).coerceAtLeast(0))
                 return true
             }
         }
         return false
     }
 
-    fun focusFirst() {
+    /** Moves focus to a card, switching to its page first if needed. */
+    suspend fun focusKey(key: String?): Boolean {
+        if (key == null) return false
+        val target = if (key.startsWith(RowKind.FAV.prefix)) Page.HOME else Page.APPS
+        val list = if (target == Page.HOME) currentFavs else currentAll
+        val i = list.indexOfFirst { key == (if (target == Page.HOME) RowKind.FAV else RowKind.ALL).prefix + it.packageName }
+        if (i < 0) return false
+        if (currentPage != target) {
+            onPage(target)
+            withFrameNanos { }
+        }
+        if (target == Page.HOME) {
+            favState.scrollToItem(rowStart(favState, i))
+            if (!requestTwice(key)) return false
+            // The two focus moves start two scroll animations. Set the final position directly.
+            withFrameNanos { }
+            favState.scrollToItem(rowStart(favState, i))
+        } else {
+            gridState.scrollToItem(i)
+            if (!requestTwice(key)) return false
+        }
+        return true
+    }
+
+    /** First favourite on Home, first app on Apps, or the page's tab when the page is empty. */
+    fun focusFirst(page: Page = currentPage) {
         scope.launch {
-            columnState.scrollToItem(0)
-            favState.scrollToItem(0)
-            allState.scrollToItem(0)
-            focusKey(firstKey())
+            val key = if (page == Page.HOME) currentFavs.firstOrNull()?.let { RowKind.FAV.prefix + it.packageName }
+            else currentAll.firstOrNull()?.let { RowKind.ALL.prefix + it.packageName }
+            if (page != currentPage) {
+                onPage(page)
+                withFrameNanos { }
+            }
+            if (!focusKey(key)) {
+                withFrameNanos { }
+                runCatching { (if (page == Page.HOME) navHome else navApps).requestFocus() }
+            }
         }
     }
 
-    // First show: go back to the card that had focus before (for example after Settings), else the first card.
+    // First show: go back to the card that had focus before (for example after Settings), else the first one.
     // On the very first start, wait until the default favourites are added.
     LaunchedEffect(settings.seeded) {
         if (!settings.seeded) return@LaunchedEffect
-        if (!focusKey(lastFocus)) focusKey(firstKey())
+        if (!focusKey(lastFocus)) focusFirst()
     }
     var handledSignal by rememberSaveable { mutableIntStateOf(homeSignal) }
     LaunchedEffect(homeSignal) {
@@ -127,7 +169,7 @@ fun HomeScreen(
             handledSignal = homeSignal
             editing = null
             renaming = null
-            focusFirst()
+            focusFirst(Page.HOME)
         }
     }
     LaunchedEffect(pendingFocus) {
@@ -135,52 +177,46 @@ fun HomeScreen(
         if (!focusKey(key)) focusFirst()
         pendingFocus = null
     }
-    BackHandler(enabled = editing == null && renaming == null) { focusFirst() }
+    // Back: on Apps, go to Home. On Home, go to the first favourite.
+    BackHandler(enabled = editing == null && renaming == null) { focusFirst(Page.HOME) }
 
     Column(Modifier.fillMaxSize().padding(top = 27.dp)) {
-        TopBar(showWifiName = settings.showWifiName, onOpenLauncherSettings = onOpenSettings, modifier = Modifier.padding(horizontal = 48.dp))
-        Spacer(Modifier.height(12.dp))
-        LazyColumn(state = columnState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 27.dp)) {
-            item(key = "fav") {
-                AppRow(
-                    title = "Favourites",
-                    apps = favs,
-                    kind = RowKind.FAV,
-                    state = favState,
-                    emptyHint = "Long-press OK on any app below to add it here",
-                    settings = settings,
-                    req = ::req,
-                    onLastFocus = onLastFocus,
-                    onLaunch = { ctx.startSafely(it.launchIntent()) },
-                    onEdit = { app, kind -> editing = app to kind },
+        TopBar(
+            onOpenLauncherSettings = onOpenSettings,
+            tabs = { PageTabs(page = page, onSelect = onPage, homeReq = navHome, appsReq = navApps) },
+            modifier = Modifier.padding(horizontal = 48.dp),
+        )
+        Spacer(Modifier.height(20.dp))
+        run {
+            val card: @Composable (AppEntry, RowKind) -> Unit = { app, kind ->
+                val key = kind.prefix + app.packageName
+                AppCard(
+                    app = app,
+                    label = settings.labelFor(app),
+                    customBanner = settings.banners[app.packageName]?.let(images::bannerFile),
+                    showLabel = settings.showLabels,
+                    onClick = { ctx.startSafely(app.launchIntent()) },
+                    onLongClick = { editing = app to kind },
+                    onFocused = { onLastFocus(key) },
+                    modifier = Modifier.focusRequester(req(key)),
                 )
             }
-            item(key = "all") {
-                AppRow(
-                    title = "All apps",
-                    apps = all,
-                    kind = RowKind.ALL,
-                    state = allState,
-                    emptyHint = "No apps",
-                    settings = settings,
-                    req = ::req,
-                    onLastFocus = onLastFocus,
-                    onLaunch = { ctx.startSafely(it.launchIntent()) },
-                    onEdit = { app, kind -> editing = app to kind },
-                )
+            when (page) {
+                Page.HOME -> FavouritesPage(favs, favState, card)
+                Page.APPS -> AppsPage(all, gridState, settings.showLabels, card)
             }
         }
     }
 
     editing?.let { (app, kind) ->
         val pkg = app.packageName
-        val rowList = if (kind == RowKind.FAV) favs else all
-        val pos = rowList.indexOfFirst { it.packageName == pkg }
+        val list = if (kind == RowKind.FAV) favs else all
+        val pos = list.indexOfFirst { it.packageName == pkg }
         EditMenu(
             title = settings.labelFor(app),
             isFavorite = pkg in settings.favorites,
             hasCustomBanner = settings.banners.containsKey(pkg),
-            position = "${pos + 1} / ${rowList.size}",
+            position = "${pos + 1} / ${list.size}",
             onDismiss = {
                 editing = null
                 pendingFocus = kind.prefix + pkg
@@ -189,11 +225,10 @@ fun HomeScreen(
                 val wasFav = pkg in settings.favorites
                 update { s -> s.copy(favorites = if (wasFav) s.favorites - pkg else s.favorites + pkg) }
                 editing = null
-                pendingFocus = if (wasFav && kind == RowKind.FAV) null else kind.prefix + pkg
-                if (wasFav && kind == RowKind.FAV) focusFirst()
+                if (wasFav && kind == RowKind.FAV) focusFirst() else pendingFocus = kind.prefix + pkg
             },
             onMove = { delta ->
-                val keys = rowList.map { it.packageName }.toMutableList()
+                val keys = list.map { it.packageName }.toMutableList()
                 val i = keys.indexOf(pkg)
                 val j = i + delta
                 if (i >= 0 && j in keys.indices) {
@@ -206,7 +241,7 @@ fun HomeScreen(
             },
             onRename = {
                 editing = null
-                renaming = app
+                renaming = app to kind
             },
             onPickBanner = {
                 editing = null
@@ -236,13 +271,13 @@ fun HomeScreen(
         )
     }
 
-    renaming?.let { app ->
+    renaming?.let { (app, kind) ->
         RenameDialog(
             original = app.label,
             current = settings.labelFor(app),
             onDismiss = {
                 renaming = null
-                pendingFocus = RowKind.ALL.prefix + app.packageName
+                pendingFocus = kind.prefix + app.packageName
             },
             onSave = { name ->
                 val clean = name.trim()
@@ -250,55 +285,102 @@ fun HomeScreen(
                     s.copy(labels = if (clean.isEmpty() || clean == app.label) s.labels - app.packageName else s.labels + (app.packageName to clean))
                 }
                 renaming = null
-                pendingFocus = RowKind.ALL.prefix + app.packageName
+                pendingFocus = kind.prefix + app.packageName
             },
         )
     }
 }
 
+/** Where the row should start so that card [i] is in view: at the beginning when the card fits on the first screen. */
+private fun rowStart(state: LazyListState, i: Int): Int {
+    val info = state.layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull() ?: return 0
+    val step = item.size + info.mainAxisItemSpacing
+    val fits = if (step > 0) (info.viewportEndOffset - info.beforeContentPadding) / step else 0
+    return if (i < fits) 0 else (i - 1).coerceAtLeast(0)
+}
+
+/** "Home | Apps" in the top bar. Moving focus onto a tab opens its page. */
+@Composable
+private fun PageTabs(page: Page, onSelect: (Page) -> Unit, homeReq: FocusRequester, appsReq: FocusRequester) {
+    Row(
+        // Focus that comes into the tabs lands on the page that is open, not on the nearest tab.
+        Modifier.focusProperties { onEnter = { runCatching { (if (page == Page.HOME) homeReq else appsReq).requestFocus() } } }
+            .focusGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TabItem("Home", page == Page.HOME, homeReq) { onSelect(Page.HOME) }
+        Text("|", fontSize = 22.sp, color = Pal.textDim.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 6.dp))
+        TabItem("Apps", page == Page.APPS, appsReq) { onSelect(Page.APPS) }
+    }
+}
+
+@Composable
+private fun TabItem(title: String, selected: Boolean, req: FocusRequester, onSelect: () -> Unit) {
+    val accent = LocalAccent.current
+    val shape = RoundedCornerShape(50)
+    Surface(
+        onClick = onSelect,
+        modifier = Modifier.height(48.dp).focusRequester(req).onFocusChanged { if (it.isFocused) onSelect() },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = if (selected) Pal.text else Pal.textDim,
+            focusedContainerColor = Color.White.copy(alpha = 0.14f),
+            focusedContentColor = Color.White,
+            pressedContainerColor = Color.White.copy(alpha = 0.2f),
+        ),
+    ) {
+        Column(
+            Modifier.padding(horizontal = 18.dp).fillMaxHeight(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(title, fontSize = 20.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+            Box(Modifier.padding(top = 3.dp).size(width = 22.dp, height = 3.dp).background(if (selected) accent else Color.Transparent, RoundedCornerShape(2.dp)))
+        }
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun AppRow(
-    title: String,
-    apps: List<AppEntry>,
-    kind: RowKind,
-    state: LazyListState,
-    emptyHint: String,
-    settings: LauncherSettings,
-    req: (String) -> FocusRequester,
-    onLastFocus: (String) -> Unit,
-    onLaunch: (AppEntry) -> Unit,
-    onEdit: (AppEntry, RowKind) -> Unit,
-) {
-    val images = LocalContext.current.launcherApp.images
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(
-            title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Pal.text,
-            modifier = Modifier.padding(start = 48.dp),
-        )
-        if (apps.isEmpty()) {
-            Box(Modifier.padding(start = 48.dp, top = 16.dp, bottom = 24.dp)) {
-                Text(emptyHint, fontSize = 16.sp, color = Pal.textDim)
-            }
+private fun FavouritesPage(favs: List<AppEntry>, state: LazyListState, card: @Composable (AppEntry, RowKind) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        if (favs.isEmpty()) {
+            Text(
+                "Long-press OK on an app in Apps to add it here.", fontSize = 16.sp, color = Pal.textDim,
+                modifier = Modifier.padding(start = 48.dp, top = 16.dp),
+            )
         } else {
             LazyRow(
                 state = state,
                 modifier = Modifier.fillMaxWidth().focusRestorer(),
-                contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 16.dp, bottom = 14.dp),
+                contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 20.dp, bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                items(apps, key = { it.packageName }) { app ->
-                    val key = kind.prefix + app.packageName
-                    AppCard(
-                        app = app,
-                        label = settings.labelFor(app),
-                        customBanner = settings.banners[app.packageName]?.let(images::bannerFile),
-                        onClick = { onLaunch(app) },
-                        onLongClick = { onEdit(app, kind) },
-                        onFocused = { onLastFocus(key) },
-                        modifier = Modifier.focusRequester(req(key)),
-                    )
-                }
+                items(favs, key = { it.packageName }) { card(it, RowKind.FAV) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun AppsPage(all: List<AppEntry>, state: LazyGridState, showLabels: Boolean, card: @Composable (AppEntry, RowKind) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        if (all.isEmpty()) {
+            Text("No apps.", fontSize = 16.sp, color = Pal.textDim, modifier = Modifier.padding(start = 48.dp, top = 16.dp))
+        } else {
+            LazyVerticalGrid(
+                state = state,
+                columns = GridCells.FixedSize(CardSize.widthDp.dp),
+                modifier = Modifier.fillMaxSize().focusRestorer(),
+                contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 20.dp, bottom = 27.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(if (showLabels) 12.dp else 20.dp),
+            ) {
+                items(all.size, key = { all[it].packageName }) { card(all[it], RowKind.ALL) }
             }
         }
     }

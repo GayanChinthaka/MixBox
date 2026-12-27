@@ -26,6 +26,7 @@ import com.pokerlanka.mixbox.data.LauncherSettings
 import com.pokerlanka.mixbox.ui.HiddenAppsScreen
 import com.pokerlanka.mixbox.ui.HomeScreen
 import com.pokerlanka.mixbox.ui.ImagePicker
+import com.pokerlanka.mixbox.ui.Page
 import com.pokerlanka.mixbox.ui.Pal
 import com.pokerlanka.mixbox.ui.MixBoxTheme
 import com.pokerlanka.mixbox.ui.SettingsScreen
@@ -74,6 +75,7 @@ private fun LauncherRoot(homeSignal: Int) {
     val apps by app.apps.apps.collectAsStateWithLifecycle()
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var lastFocus by rememberSaveable { mutableStateOf<String?>(null) }
+    var page by rememberSaveable { mutableStateOf(Page.HOME) }
     val update: ((LauncherSettings) -> LauncherSettings) -> Unit = { t -> scope.launch { app.prefs.update(t) } }
 
     LaunchedEffect(homeSignal) { if (homeSignal > 0) screen = Screen.Home }
@@ -103,6 +105,8 @@ private fun LauncherRoot(homeSignal: Int) {
                     apps = list,
                     settings = s,
                     homeSignal = homeSignal,
+                    page = page,
+                    onPage = { page = it },
                     lastFocus = lastFocus,
                     onLastFocus = { lastFocus = it },
                     onOpenSettings = { screen = Screen.Settings },

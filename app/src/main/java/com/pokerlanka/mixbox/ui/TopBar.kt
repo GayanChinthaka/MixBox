@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -45,14 +43,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.pokerlanka.mixbox.status.DeviceStatus
-import com.pokerlanka.mixbox.status.NetKind
 import com.pokerlanka.mixbox.status.readDeviceStatus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TopBar(showWifiName: Boolean, onOpenLauncherSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun TopBar(onOpenLauncherSettings: () -> Unit, tabs: @Composable () -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -68,7 +65,7 @@ fun TopBar(showWifiName: Boolean, onOpenLauncherSettings: () -> Unit, modifier: 
             }
         }
     }
-    LaunchedEffect(lifecycle, showWifiName) {
+    LaunchedEffect(lifecycle) {
         inputs = withContext(Dispatchers.IO) {
             runCatching {
                 ctx.getSystemService(TvInputManager::class.java)?.tvInputList.orEmpty()
@@ -77,7 +74,7 @@ fun TopBar(showWifiName: Boolean, onOpenLauncherSettings: () -> Unit, modifier: 
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                status = withContext(Dispatchers.IO) { readDeviceStatus(ctx, showWifiName) }
+                status = withContext(Dispatchers.IO) { readDeviceStatus(ctx) }
                 delay(3_000)
             }
         }
@@ -89,13 +86,7 @@ fun TopBar(showWifiName: Boolean, onOpenLauncherSettings: () -> Unit, modifier: 
     val date = remember(now) { SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(now)) }
 
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(time, fontSize = 40.sp, fontWeight = FontWeight.Light, color = Pal.text)
-                if (amPm.isNotEmpty()) Text(" $amPm", fontSize = 18.sp, color = Pal.textDim, modifier = Modifier.padding(bottom = 7.dp))
-            }
-            Text(date, fontSize = 16.sp, color = Pal.textDim)
-        }
+        tabs()
         Spacer(Modifier.weight(1f))
         StatusIcons(status)
         Spacer(Modifier.width(16.dp))
@@ -108,6 +99,15 @@ fun TopBar(showWifiName: Boolean, onOpenLauncherSettings: () -> Unit, modifier: 
             }
             TopButton(Glyph.GEAR) { ctx.startSafely(Intent(Settings.ACTION_SETTINGS)) }
             TopButton(Glyph.TUNE, onClick = onOpenLauncherSettings)
+        }
+        Spacer(Modifier.width(28.dp))
+        // Time and date in the top right corner.
+        Column(horizontalAlignment = Alignment.End) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(time, fontSize = 40.sp, fontWeight = FontWeight.Light, color = Pal.text)
+                if (amPm.isNotEmpty()) Text(" $amPm", fontSize = 18.sp, color = Pal.textDim, modifier = Modifier.padding(bottom = 7.dp))
+            }
+            Text(date, fontSize = 16.sp, color = Pal.textDim)
         }
     }
 
@@ -141,30 +141,7 @@ private fun StatusIcons(s: DeviceStatus) {
                 Text(" VPN", fontSize = 13.sp, color = Pal.text)
             }
         }
-        if (s.btOn) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GlyphIcon(Glyph.BLUETOOTH, tint = if (s.btAudio) Pal.text else Pal.textDim.copy(alpha = 0.6f))
-                s.btDeviceName?.let { StatusName(it) }
-            }
-        }
-        when (s.net) {
-            NetKind.WIFI -> Row(verticalAlignment = Alignment.CenterVertically) {
-                GlyphIcon(Glyph.WIFI, level = s.wifiLevel, tint = Pal.text)
-                s.wifiName?.let { StatusName(it) }
-            }
-            NetKind.ETHERNET -> GlyphIcon(Glyph.ETHERNET, tint = Pal.text)
-            NetKind.OTHER -> GlyphIcon(Glyph.WIFI, level = 3, tint = Pal.text)
-            NetKind.NONE -> GlyphIcon(Glyph.NO_NET, tint = Pal.textDim)
-        }
     }
-}
-
-@Composable
-private fun StatusName(name: String) {
-    Text(
-        name, fontSize = 15.sp, color = Pal.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(start = 6.dp).widthIn(max = 180.dp),
-    )
 }
 
 @Composable
