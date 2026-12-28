@@ -34,7 +34,6 @@ import com.pokerlanka.mixbox.ui.CustomizeScreen
 import com.pokerlanka.mixbox.ui.startSafely
 import com.pokerlanka.mixbox.ui.HiddenAppsScreen
 import com.pokerlanka.mixbox.ui.HomeScreen
-import com.pokerlanka.mixbox.ui.ImagePicker
 import com.pokerlanka.mixbox.ui.Page
 import com.pokerlanka.mixbox.ui.Pal
 import com.pokerlanka.mixbox.ui.MixBoxTheme
@@ -67,7 +66,6 @@ private sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
     data object Hidden : Screen
-    data object PickWallpaper : Screen
     data object AddApps : Screen
     data class Customize(val from: Screen) : Screen
 }
@@ -141,7 +139,6 @@ private fun LauncherRoot(homeSignal: Int) {
                 Screen.Settings -> SettingsScreen(
                     settings = s,
                     onBack = { screen = Screen.Home },
-                    onPickWallpaper = { screen = Screen.PickWallpaper },
                     onHiddenApps = { screen = Screen.Hidden },
                     onCustomize = { screen = Screen.Customize(Screen.Settings) },
                     update = update,
@@ -149,17 +146,6 @@ private fun LauncherRoot(homeSignal: Int) {
                 Screen.Hidden -> HiddenAppsScreen(list, s, onBack = { screen = Screen.Settings }, update = update)
                 Screen.AddApps -> AddAppsScreen(list, s, onBack = { screen = Screen.Home }, update = update)
                 is Screen.Customize -> CustomizeScreen(tvRows.orEmpty(), s, askForRows, onAllow = allowRows, onBack = { screen = shown.from }, update = update)
-                Screen.PickWallpaper -> ImagePicker(
-                    title = "Choose a wallpaper",
-                    onBack = { screen = Screen.Settings },
-                    onPicked = { uri ->
-                        val accent = app.images.importImage(uri, app.images.pickedFile)
-                        if (accent != null) app.prefs.update {
-                            it.copy(wallpaper = LauncherSettings.WALLPAPER_IMAGE, wallpaperVersion = System.currentTimeMillis(), wallpaperAccent = accent)
-                        }
-                        accent != null
-                    },
-                )
             }
         }
     }

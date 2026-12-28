@@ -39,35 +39,22 @@ val Gradients = listOf(
 fun gradientFor(id: String) = Gradients.firstOrNull { it.id == id } ?: Gradients[0]
 
 /** The accent colour follows the wallpaper. */
-fun accentFor(settings: LauncherSettings): Color = when {
-    settings.wallpaper == LauncherSettings.WALLPAPER_IMAGE && settings.wallpaperAccent != 0 -> Color(settings.wallpaperAccent)
-    settings.wallpaper == LauncherSettings.WALLPAPER_ONLINE && settings.onlineAccent != 0 -> Color(settings.onlineAccent)
-    else -> gradientFor(settings.wallpaper).accent
-}
+fun accentFor(settings: LauncherSettings): Color =
+    if (settings.photos && settings.onlineAccent != 0) Color(settings.onlineAccent) else gradientFor(settings.gradient).accent
 
 /** The wallpaper behind everything. A new picture fades in over the old one. Until the first picture is ready, a gradient shows. */
 @Composable
 fun Wallpaper(settings: LauncherSettings) {
     val app = LocalContext.current.launcherApp
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
-    val kind = settings.wallpaper
-    val version = when (kind) {
-        LauncherSettings.WALLPAPER_IMAGE -> settings.wallpaperVersion
-        LauncherSettings.WALLPAPER_ONLINE -> settings.onlineAt
-        else -> 0
+    LaunchedEffect(settings.photos, settings.onlineAt, settings.blur) {
+        image = if (settings.photos) app.images.loadPhoto(settings.blur) else null
     }
-    LaunchedEffect(kind, version, settings.blur) {
-        image = when (kind) {
-            LauncherSettings.WALLPAPER_IMAGE -> app.images.loadWallpaper(app.images.pickedFile, settings.blur)
-            LauncherSettings.WALLPAPER_ONLINE -> app.images.loadWallpaper(app.images.onlineFile, settings.blur)
-            else -> null
-        }
-    }
-    if (kind == LauncherSettings.WALLPAPER_ONLINE) {
+    if (settings.photos) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { app.online.run() } }
     }
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(gradientFor(kind).colors))) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(gradientFor(settings.gradient).colors))) {
         Crossfade(image, animationSpec = tween(700), label = "wallpaper") { img ->
             // The shade is only over photos, so that white text stays readable. The gradients are dark already.
             if (img != null) Image(

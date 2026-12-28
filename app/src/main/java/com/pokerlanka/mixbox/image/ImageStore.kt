@@ -2,7 +2,6 @@ package com.pokerlanka.mixbox.image
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.ColorUtils
@@ -11,22 +10,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Copies wallpaper pictures into the app's own storage, and makes the cached blurred wallpaper. */
+/** Saves the wallpaper photo, and makes the cached blurred copy of it. */
 class ImageStore(private val context: Context) {
-    /** The picture that the user picked, and the latest online photo. */
-    val pickedFile = File(context.filesDir, "wallpaper.jpg")
-    val onlineFile = File(context.filesDir, "online.jpg")
+    val photoFile = File(context.filesDir, "online.jpg")
 
     // One at a time, so that two quick changes of the blur do not delete each other's files.
     private val dispatcher = Dispatchers.IO.limitedParallelism(1)
 
-    /** Saves a wallpaper picture as [target]. Returns the accent colour taken from it, or null if it could not be read or saved. */
-    suspend fun importImage(uri: Uri, target: File): Int? = withContext(dispatcher) {
-        val src = decodeSampled(context, uri, WP_W, WP_H) ?: return@withContext null
+    init {
+        // Up to 2.1.0 the user could pick a picture. Nothing shows it any more.
+        File(context.filesDir, "wallpaper.jpg").delete()
+    }
+
+    /** Makes the picture in [file] the wallpaper photo. Returns the accent colour taken from it, or null if it could not be read or saved. */
+    suspend fun savePhoto(file: File): Int? = withContext(dispatcher) {
+        val src = decodeSampled(file, WP_W, WP_H) ?: return@withContext null
         val out = centerCrop(src, WP_W, WP_H)
         src.recycle()
         val accent = accentFrom(out)
-        val saved = save(out, target)
+        val saved = save(out, photoFile)
         out.recycle()
         accent.takeIf { saved }
     }
@@ -41,9 +43,8 @@ class ImageStore(private val context: Context) {
         return ColorUtils.HSLToColor(hsl)
     }
 
-    fun deleteWallpapers() {
-        pickedFile.delete()
-        onlineFile.delete()
+    fun deletePhoto() {
+        photoFile.delete()
         deleteBlurred()
     }
 
@@ -51,14 +52,14 @@ class ImageStore(private val context: Context) {
         context.cacheDir.listFiles { f -> f.name.startsWith("wp_blur_") }?.forEach { it.delete() }
     }
 
-    /** The picture in [wp], blurred if [blur] > 0. The blurred copy is made once and cached on disk. */
-    suspend fun loadWallpaper(wp: File, blur: Int): ImageBitmap? = withContext(dispatcher) {
-        if (!wp.exists()) return@withContext null
-        val file = if (blur <= 0) wp else {
-            val cached = File(context.cacheDir, "wp_blur_${wp.nameWithoutExtension}_${blur}_${wp.lastModified()}.jpg")
+    /** The photo, blurred if [blur] > 0. The blurred copy is made once and cached on disk. */
+    suspend fun loadPhoto(blur: Int): ImageBitmap? = withContext(dispatcher) {
+        if (!photoFile.exists()) return@withContext null
+        val file = if (blur <= 0) photoFile else {
+            val cached = File(context.cacheDir, "wp_blur_${blur}_${photoFile.lastModified()}.jpg")
             if (!cached.exists()) {
                 deleteBlurred()
-                val small = decodeSampled(context, Uri.fromFile(wp), BLUR_W, BLUR_H) ?: return@withContext null
+                val small = decodeSampled(photoFile, BLUR_W, BLUR_H) ?: return@withContext null
                 val work = centerCrop(small, BLUR_W, BLUR_H)
                 small.recycle()
                 blurInPlace(work, blur)
@@ -70,7 +71,21 @@ class ImageStore(private val context: Context) {
             cached
         }
         // ARGB_8888: RGB_565 would save 1.8 MB but shows visible bands in smooth gradients.
-        decodeSampled(context, Uri.fromFile(file), WP_W, WP_H)?.asImageBitmap()
+        decodeSampled(file, WP_W, WP_H)?.asImageBitmap()
+    }
+
+    /** The middle of the photo with each of [blurs], at the size at which the blur is made, so that the difference shows. */
+    suspend fun blurSamples(blurs: List<Int>): List<ImageBitmap> = withContext(dispatcher) {
+        val small = decodeSampled(photoFile, BLUR_W, BLUR_H) ?: return@withContext emptyList()
+        val whole = centerCrop(small, BLUR_W, BLUR_H)
+        small.recycle()
+        val samples = blurs.map { blur ->
+            val part = Bitmap.createBitmap(whole, (BLUR_W - SAMPLE_W) / 2, (BLUR_H - SAMPLE_H) / 2, SAMPLE_W, SAMPLE_H).copy(Bitmap.Config.ARGB_8888, true)
+            blurInPlace(part, blur)
+            part.asImageBitmap()
+        }
+        whole.recycle()
+        samples
     }
 
     /** False when it cannot be written, for example because the TV's storage is full. */
@@ -85,5 +100,7 @@ class ImageStore(private val context: Context) {
         const val WP_H = 720
         const val BLUR_W = 480
         const val BLUR_H = 270
+        const val SAMPLE_W = 200
+        const val SAMPLE_H = 100
     }
 }

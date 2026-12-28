@@ -49,20 +49,21 @@ fun CustomizeScreen(
         update { it.moveRow(rows, key, delta) }
     }
 
-    SidePanel("Customize Home", "OK shows or hides a row. Left moves it up, right moves it down.") {
+    SidePanel("Customize Home", "OK shows or hides a row. Left and right move it.") {
         if (list.isEmpty() && !askForRows) Text("No app on this TV has rows for Home yet.", fontSize = 18.sp, color = Pal.textDim)
-        LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+        LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
             if (askForRows) {
                 item(key = HomeKey.ALLOW) { MenuRow(Modifier.focusRequester(first), onClick = onAllow) { RowText("Show rows from your apps…", "Allow") } }
             }
             itemsIndexed(list, key = { _, row -> row.key }) { i, row ->
                 val on = settings.isShown(row)
-                MenuRow(
+                SwitchRow(
+                    row.title, on,
                     if (i == 0 && !askForRows) Modifier.focusRequester(first) else Modifier,
-                    onClick = { update { it.copy(rowShown = it.rowShown + (row.key to !on)) } },
+                    value = if (on && row.programs.isEmpty()) "Empty now" else null,
                     onLeft = { move(row.key, -1) },
                     onRight = { move(row.key, 1) },
-                ) { RowText(row.title, if (!on) "Off" else if (row.programs.isEmpty()) "On · empty now" else "On") }
+                ) { update { it.copy(rowShown = it.rowShown + (row.key to !on)) } }
             }
         }
     }
@@ -91,13 +92,13 @@ fun AddAppsScreen(apps: List<AppEntry>, settings: LauncherSettings, onBack: () -
     val list = remember(apps, settings.hidden) { apps.filter { it.packageName !in settings.hidden } }
     val first = remember { FocusRequester() }
     SidePanel("Favourite Apps", "OK adds an app to Home or removes it.") {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
             itemsIndexed(list, key = { _, app -> app.packageName }) { i, app ->
                 val pkg = app.packageName
                 val on = pkg in settings.favorites
-                MenuRow(if (i == 0) Modifier.focusRequester(first) else Modifier, onClick = {
+                SwitchRow(app.label, on, if (i == 0) Modifier.focusRequester(first) else Modifier) {
                     update { s -> s.copy(favorites = if (pkg in s.favorites) s.favorites - pkg else s.favorites + pkg) }
-                }) { RowText(app.label, if (on) "On Home" else "Add") }
+                }
             }
         }
     }

@@ -2,7 +2,7 @@
 
 An ad-free, lightweight home launcher for Android TV, made for the Xiaomi Mi Box 4 (Android 9, 2 GB RAM). The specification is in [docs/spec.md](docs/spec.md).
 
-Package: `com.pokerlanka.mixbox` · No ads · No analytics. The internet is used only to download pictures: those of the movie and show rows on Home, and the Online photos wallpaper from Bing when you choose it.
+Package: `com.pokerlanka.mixbox` · No ads · No analytics. The internet is used only to download pictures: those of the movie and show rows on Home, and the Photos wallpaper from Bing when you choose it.
 
 ## Build
 
@@ -26,14 +26,15 @@ adb shell monkey -p com.pokerlanka.mixbox -c android.intent.category.LEANBACK_LA
 
 ## Make the Home button open MixBox
 
-In MixBox, open launcher settings and press **Home button opens MixBox**. The TV's accessibility settings open. Turn on **MixBox Home button** there. To undo it, press the same row again.
-
-Or with ADB. This replaces any other accessibility service that is on:
+Android lets an app turn this on by itself only after one ADB command. Run it once:
 
 ```bash
-adb shell settings put secure enabled_accessibility_services com.pokerlanka.mixbox/com.pokerlanka.mixbox.home.HomeButtonService
-adb shell settings put secure accessibility_enabled 1
+adb shell pm grant com.pokerlanka.mixbox android.permission.WRITE_SECURE_SETTINGS
 ```
+
+Then turn **Home button opens MixBox** on or off in launcher settings. To take the permission back, use `pm revoke` in place of `pm grant`.
+
+Without the permission, the switch opens the TV's accessibility settings, where you turn on **MixBox Home button**. The Mi Box 4 has no accessibility settings, so there the switch does nothing until you run the command.
 
 - `cmd package set-home-activity` does not work on this TV. It answers "Success", but Android still opens the stock launcher, which has a higher priority than an installed app may have.
 - `adb shell am force-stop com.pokerlanka.mixbox` turns the service off. Turn it on again after that. An update with `adb install -r` keeps it on.
@@ -58,19 +59,30 @@ adb uninstall com.pokerlanka.mixbox
 
 The broom closes the apps that wait in the background and shows how much memory that freed. Apps that are doing something, such as playing music, stay open. An app that was closed takes a little longer to open the next time.
 
-**Online photos** in launcher settings, under Wallpaper, shows photos of the day from Bing. A new one comes every hour, 3 hours, 6 hours or day, while MixBox is on screen. Without internet the last photo stays.
+**Background** in launcher settings is a gradient or photos:
 
-Images for wallpapers: put them in `Pictures` or `Download` on the TV (USB drive, or an app such as Send Files to TV), then allow storage access in the picker. Without that permission, the picker shows only `Android/data/com.pokerlanka.mixbox/files/Pictures`.
+- **Gradient**: choose one of the five tiles.
+- **Photos**: photos of the day from Bing. **Change photo** sets how often a new one comes: every hour, 3, 6 or 12 hours, or every day. It changes only while MixBox is on screen. **Next photo** changes it now. **Blur** is off, soft or strong. Without internet the last photo stays.
 
 ## Rows on Home
 
 Below **Favourite Apps**, Home shows the rows that apps publish for the Android TV home screen, for example *MixFlix: Continue Watching*. MixBox reads them from Android's TV provider. For this, press OK once on **Show movies and shows from your apps** and allow it (`READ_TV_LISTINGS`).
 
 - **Customize Home**, at the bottom of Home, turns rows on and off and changes their order.
+- Rows of apps that are no longer on the TV (such as PatchWall and Mi Channel after you remove them) and Google's Apps Spotlight advertisements are left out.
 - Dialog Play publishes no rows. MixBox shows shortcuts to its Live TV, Catch-up and On demand pages instead.
 - MixTube publishes no rows yet. Its rows will appear here without a change in MixBox when it does.
 
 ## Changes
+
+**2.2.0**
+
+- Launcher settings have a new look, with switches and wallpaper tiles.
+- The wallpaper is a gradient or photos. Photos can also change every 12 hours, and **Next photo** changes the photo now. Blur has three levels: off, soft and strong.
+- Fixed: on the Mi Box 4, **Home button opens MixBox** could be turned off but not on again. It needs one ADB command, see "Make the Home button open MixBox".
+- Customize Home leaves out the rows of apps that are not on the TV, and Google's advertised apps.
+- Removed the image picker, and with it the storage permissions. A picture that was picked before becomes the Midnight gradient.
+- New permission: `WRITE_SECURE_SETTINGS`, only for the Home button switch.
 
 **2.1.0**
 
@@ -131,9 +143,9 @@ Below **Favourite Apps**, Home shows the rows that apps publish for the Android 
 | `data/TvRows.kt` | The rows that apps publish for Home, and the Dialog Play shortcuts |
 | `data/LauncherSettings.kt`, `LauncherPrefs.kt` | Everything saved, as one JSON value in DataStore |
 | `image/CardArtLoader.kt` | TV banner, or icon + colour from the icon (Palette), in an LRU cache |
-| `image/ImageStore.kt`, `Bitmaps.kt` | Saves wallpaper pictures; blurs the wallpaper once and caches it (pure Kotlin, no RenderScript) |
+| `image/ImageStore.kt`, `Bitmaps.kt` | Saves the wallpaper photo; blurs it once and caches it (pure Kotlin, no RenderScript) |
 | `image/PosterLoader.kt` | The pictures of the rows |
-| `image/OnlineWallpaper.kt` | Online photos: which photo is next, and when |
+| `image/OnlineWallpaper.kt` | Photos: which photo is next, and when |
 | `image/Download.kt` | The only code that uses the internet |
 | `home/HomeButtonService.kt` | Makes the Home button open MixBox. Runs in its own process |
 | `status/FreeMemory.kt` | Closes background apps |
@@ -142,5 +154,5 @@ Below **Favourite Apps**, Home shows the rows that apps publish for the Android 
 | `ui/HomePage.kt`, `ui/ProgramCard.kt` | The rows on Home and their cards |
 | `ui/FocusCard.kt` | The card behind all cards: growth, glow, shadow |
 | `ui/CustomizeScreen.kt` | Customize Home, and adding favourites with + |
-| `ui/SettingsScreen.kt`, `ui/ImagePicker.kt` | Settings, apps hidden in older versions, the built-in image picker |
+| `ui/SettingsScreen.kt` | Settings, and apps hidden in older versions |
 | `ui/Glyphs.kt` | Top bar icons drawn in code (no icon library) |

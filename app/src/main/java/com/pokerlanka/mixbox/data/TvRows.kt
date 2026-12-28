@@ -150,14 +150,16 @@ class TvRowsRepository(private val context: Context) {
             while (c.moveToNext()) {
                 if (c.text(TvContract.Channels.COLUMN_TYPE) != TvContract.Channels.TYPE_PREVIEW) continue
                 val pkg = c.text(TvContract.Channels.COLUMN_PACKAGE_NAME) ?: continue
-                if (pkg == context.packageName) continue
+                if (pkg == context.packageName || pkg in ADS) continue
+                // Android keeps the rows of an app after it is removed from the TV. Nothing can open their cards.
+                val app = appLabel(pkg) ?: continue
                 val name = c.text(TvContract.Channels.COLUMN_DISPLAY_NAME)?.trim().orEmpty()
                 val id = c.long(TvContract.Channels._ID)
                 val base = "$pkg|${c.text(TvContract.Channels.COLUMN_INTERNAL_PROVIDER_ID)?.ifEmpty { null } ?: name}"
                 rows += HomeRow(
                     key = if (used.add(base)) base else "$base#$id",
                     packageName = pkg,
-                    title = listOfNotNull(appLabel(pkg), name.ifEmpty { null }).joinToString(": "),
+                    title = listOfNotNull(app, name.ifEmpty { null }).joinToString(": "),
                     programs = byChannel[id].orEmpty().distinctBy { it.key },
                     defaultOn = c.long(TvContract.Channels.COLUMN_BROWSABLE) == 1L,
                 )
@@ -237,6 +239,8 @@ class TvRowsRepository(private val context: Context) {
     companion object {
         const val PERMISSION = "android.permission.READ_TV_LISTINGS"
         private const val WATCH_NEXT = "watch_next"
+        /** Google's row of advertised apps ("Android TV Core Services: Apps Spotlight"). */
+        private val ADS = setOf("com.google.android.tvrecommendations")
         private const val DIALOG_PLAY = "com.dialog.app.atv"
     }
 }

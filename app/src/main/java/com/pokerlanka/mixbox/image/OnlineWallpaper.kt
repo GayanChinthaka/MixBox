@@ -1,45 +1,72 @@
 package com.pokerlanka.mixbox.image
 
 import android.content.Context
-import android.net.Uri
+import android.os.SystemClock
 import com.pokerlanka.mixbox.data.LauncherPrefs
 import com.pokerlanka.mixbox.data.LauncherSettings
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
 /**
- * The "Online photos" wallpaper: photos of the day from Bing, which need no account or key.
+ * The Photos wallpaper: photos of the day from Bing, which need no account or key.
  * It has no Android service and no alarm. It works only while MixBox is on screen, because nobody sees the
  * wallpaper at other times, and a movie then keeps all of the TV's memory and network.
  */
 class OnlineWallpaper(private val context: Context, private val prefs: LauncherPrefs, private val images: ImageStore) {
     private class Photo(val id: String, val credit: String)
 
+    enum class State { IDLE, LOADING, FAILED }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val oneAtATime = Mutex()
+    private val _state = MutableStateFlow(State.IDLE)
+    /** What "Next photo" is doing. */
+    val state: StateFlow<State> = _state
+    private var listed: List<Photo> = emptyList()
+    private var listedAt = 0L
+
+    /** The user does not like this photo. The time until the next change starts again. */
+    fun next() {
+        if (!_state.compareAndSet(State.IDLE, State.LOADING) && !_state.compareAndSet(State.FAILED, State.LOADING)) return
+        scope.launch {
+            val done = oneAtATime.withLock { change(prefs.settings.first()) }
+            _state.value = if (done) State.IDLE else State.FAILED
+        }
+    }
+
     /** Changes the photo each time it is due. Runs until it is cancelled. */
     suspend fun run() {
         var retry = FIRST_RETRY
         while (true) {
-            val s = prefs.settings.first()
-            if (isDue(s, System.currentTimeMillis())) {
-                if (!change(s)) {
-                    // Usually there is no network yet, because the TV has just started.
-                    delay(retry)
-                    retry = (retry * 2).coerceAtMost(LAST_RETRY)
-                    continue
-                }
-                retry = FIRST_RETRY
+            val ok = oneAtATime.withLock {
+                val s = prefs.settings.first()
+                !isDue(s, System.currentTimeMillis()) || change(s)
             }
+            if (!ok) {
+                // Usually there is no network yet, because the TV has just started.
+                delay(retry)
+                retry = (retry * 2).coerceAtMost(LAST_RETRY)
+                continue
+            }
+            retry = FIRST_RETRY
             delay(60_000)
         }
     }
 
     private fun isDue(s: LauncherSettings, now: Long): Boolean =
         // A time in the future means that the TV's clock was wrong when the photo was saved.
-        s.onlineAt == 0L || now < s.onlineAt || now - s.onlineAt >= s.onlineHours * 3_600_000L || !images.onlineFile.exists()
+        s.onlineAt == 0L || now < s.onlineAt || now - s.onlineAt >= s.onlineHours * 3_600_000L || !images.photoFile.exists()
 
     private suspend fun change(s: LauncherSettings): Boolean = withContext(Dispatchers.IO) {
         val photos = runCatching { list() }.getOrNull().orEmpty()
@@ -49,7 +76,7 @@ class OnlineWallpaper(private val context: Context, private val prefs: LauncherP
         val raw = File(context.cacheDir, "online_download")
         val accent = runCatching {
             raw.writeBytes(bytes)
-            images.importImage(Uri.fromFile(raw), images.onlineFile)
+            images.savePhoto(raw)
         }.getOrNull()
         raw.delete()
         if (accent == null) return@withContext false
@@ -63,7 +90,17 @@ class OnlineWallpaper(private val context: Context, private val prefs: LauncherP
     }
 
     /** The photos of about the last two weeks, newest first. The service gives at most 8 at a time. */
-    private fun list(): List<Photo> = listOf(0, 8).flatMap { from ->
+    private fun list(): List<Photo> {
+        // Kept for an hour, so that pressing "Next photo" many times stays quick.
+        val now = SystemClock.elapsedRealtime()
+        if (listed.isEmpty() || now - listedAt > 3_600_000L) {
+            listed = download()
+            listedAt = now
+        }
+        return listed
+    }
+
+    private fun download(): List<Photo> = listOf(0, 8).flatMap { from ->
         val bytes = download("$HOST/HPImageArchive.aspx?format=js&idx=$from&n=8&mkt=en-US", 256 * 1024) ?: return@flatMap emptyList()
         val array = JSONObject(String(bytes)).getJSONArray("images")
         (0 until array.length()).map { array.getJSONObject(it) }.map { Photo(it.getString("urlbase"), it.optString("copyright")) }

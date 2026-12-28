@@ -7,13 +7,13 @@ import org.json.JSONObject
 data class LauncherSettings(
     val favorites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
-    /** "g0".."g4" for a built-in gradient, [WALLPAPER_IMAGE] or [WALLPAPER_ONLINE]. */
-    val wallpaper: String = "g0",
-    val wallpaperVersion: Long = 0,
+    /** Photos from the internet instead of the gradient. */
+    val photos: Boolean = false,
+    /** "g0".."g4". Kept while photos are on. */
+    val gradient: String = "g0",
+    /** How much the photo is blurred: one of [BLURS]. */
     val blur: Int = 0,
-    /** Accent colour taken from the picked wallpaper image (ARGB). 0 when there is none. */
-    val wallpaperAccent: Int = 0,
-    /** Online photos: hours between two photos, when the photo was changed, its accent colour and its owner. */
+    /** Photos: hours between two photos, when the photo was changed, its accent colour and its owner. */
     val onlineHours: Int = 6,
     val onlineAt: Long = 0,
     val onlineAccent: Int = 0,
@@ -32,10 +32,9 @@ data class LauncherSettings(
     fun toJson(): String = JSONObject().apply {
         put("favorites", JSONArray(favorites))
         put("hidden", JSONArray(hidden.toList()))
-        put("wallpaper", wallpaper)
-        put("wallpaperVersion", wallpaperVersion)
+        put("photos", photos)
+        put("gradient", gradient)
         put("blur", blur)
-        put("wallpaperAccent", wallpaperAccent)
         put("onlineHours", onlineHours)
         put("onlineAt", onlineAt)
         put("onlineAccent", onlineAccent)
@@ -49,19 +48,20 @@ data class LauncherSettings(
     }.toString()
 
     companion object {
-        const val WALLPAPER_IMAGE = "image"
-        const val WALLPAPER_ONLINE = "online"
+        val BLURS = listOf(0, 2, 4)
 
         fun fromJson(text: String): LauncherSettings = runCatching {
             val o = JSONObject(text)
             val d = LauncherSettings()
+            // Up to 2.1.0, one value held "g0".."g4", "online", or "image" for a picture that the user picked.
+            val old = o.optString("wallpaper")
             LauncherSettings(
                 favorites = o.optJSONArray("favorites").strings(),
                 hidden = o.optJSONArray("hidden").strings().toSet(),
-                wallpaper = o.optString("wallpaper", d.wallpaper),
-                wallpaperVersion = o.optLong("wallpaperVersion", 0),
-                blur = o.optInt("blur", d.blur),
-                wallpaperAccent = o.optInt("wallpaperAccent", 0),
+                photos = o.optBoolean("photos", old == "online"),
+                gradient = o.optString("gradient", old.takeIf { it.startsWith("g") } ?: d.gradient),
+                // Up to 2.1.0 the blur went up to 20.
+                blur = o.optInt("blur", d.blur).let { b -> BLURS.firstOrNull { it >= b } ?: BLURS.last() },
                 onlineHours = o.optInt("onlineHours", d.onlineHours),
                 onlineAt = o.optLong("onlineAt", 0),
                 onlineAccent = o.optInt("onlineAccent", 0),

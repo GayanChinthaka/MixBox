@@ -1,40 +1,21 @@
 package com.pokerlanka.mixbox.image
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
-import android.media.ExifInterface
-import android.net.Uri
+import java.io.File
 import kotlin.math.max
 
-/** Decodes an image no larger than about [reqW]x[reqH], with EXIF rotation applied. */
-fun decodeSampled(context: Context, uri: Uri, reqW: Int, reqH: Int, config: Bitmap.Config = Bitmap.Config.ARGB_8888): Bitmap? = runCatching {
-    val cr = context.contentResolver
+/** Decodes the image in [file] no larger than needed for [reqW]x[reqH]. */
+fun decodeSampled(file: File, reqW: Int, reqH: Int): Bitmap? = runCatching {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    BitmapFactory.decodeFile(file.path, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sample = 1
     while (bounds.outWidth / (sample * 2) >= reqW && bounds.outHeight / (sample * 2) >= reqH) sample *= 2
-    val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = config }
-    val bmp = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
-    val rotation = runCatching {
-        cr.openInputStream(uri)?.use {
-            when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                else -> 0f
-            }
-        } ?: 0f
-    }.getOrDefault(0f)
-    if (rotation == 0f) bmp else {
-        val m = Matrix().apply { postRotate(rotation) }
-        Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true).also { if (it !== bmp) bmp.recycle() }
-    }
+    BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
 }.getOrNull()
 
 /** Scales and crops [src] to fill exactly [w]x[h]. */

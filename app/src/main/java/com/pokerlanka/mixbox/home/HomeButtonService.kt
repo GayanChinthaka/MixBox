@@ -1,9 +1,11 @@
 package com.pokerlanka.mixbox.home
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -83,6 +85,25 @@ class HomeButtonService : AccessibilityService() {
             val me = ComponentName(context, HomeButtonService::class.java)
             return Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
                 .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == me }
+        }
+
+        /** Android gives this permission only with ADB. With it, MixBox can turn the service on by itself. */
+        fun canTurnOn(context: Context): Boolean =
+            context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+        /** The TV's own accessibility settings, or null. The Mi Box has none, only a screen that does nothing. */
+        fun tvSetting(context: Context): Intent? = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).takeIf {
+            val found = it.resolveActivity(context.packageManager)?.packageName
+            found != null && !found.endsWith(".frameworkpackagestubs")
+        }
+
+        /** Needs [canTurnOn]. Other accessibility services stay on. */
+        fun turnOn(context: Context) {
+            val cr = context.contentResolver
+            val others = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').filter { it.isNotEmpty() }
+            val me = ComponentName(context, HomeButtonService::class.java).flattenToString()
+            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (others - me + me).joinToString(":"))
+            Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
         }
 
         /** [isOn] now and after each change. */
