@@ -92,7 +92,14 @@ private fun LauncherRoot(homeSignal: Int) {
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
     val update: ((LauncherSettings) -> LauncherSettings) -> Unit = { t -> scope.launch { app.prefs.update(t) } }
 
-    LaunchedEffect(homeSignal) { if (homeSignal > 0) screen = Screen.Home }
+    // On Home itself, HomeScreen moves the focus. From another screen, Home must open at its first favourite too.
+    LaunchedEffect(homeSignal) {
+        if (homeSignal > 0 && screen != Screen.Home) {
+            page = Page.HOME
+            lastFocus = null
+            screen = Screen.Home
+        }
+    }
 
     val s = settings
     val list = apps
@@ -146,7 +153,7 @@ private fun LauncherRoot(homeSignal: Int) {
                     title = "Choose a wallpaper",
                     onBack = { screen = Screen.Settings },
                     onPicked = { uri ->
-                        val accent = app.images.importWallpaper(uri)
+                        val accent = app.images.importImage(uri, app.images.pickedFile)
                         if (accent != null) app.prefs.update {
                             it.copy(wallpaper = LauncherSettings.WALLPAPER_IMAGE, wallpaperVersion = System.currentTimeMillis(), wallpaperAccent = accent)
                         }

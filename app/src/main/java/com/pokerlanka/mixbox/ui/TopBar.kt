@@ -51,7 +51,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TopBar(speedInBits: Boolean, onOpenLauncherSettings: () -> Unit, tabs: @Composable () -> Unit, modifier: Modifier = Modifier) {
+fun TopBar(speedInBits: Boolean, onFreeMemory: (() -> Unit)?, onOpenLauncherSettings: () -> Unit, tabs: @Composable () -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -76,6 +76,9 @@ fun TopBar(speedInBits: Boolean, onOpenLauncherSettings: () -> Unit, tabs: @Comp
             }.getOrDefault(emptyList())
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // The time since the last measurement can be hours, while a movie was on. Start a new one.
+            meter.sample()
+            delay(500)
             while (true) {
                 status = withContext(Dispatchers.IO) { readDeviceStatus(ctx, meter) }
                 delay(2_000)
@@ -108,6 +111,7 @@ fun TopBar(speedInBits: Boolean, onOpenLauncherSettings: () -> Unit, tabs: @Comp
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (inputs.isNotEmpty()) TopButton(Glyph.INPUT) { showInputs = true }
+                if (onFreeMemory != null) TopButton(Glyph.BROOM, onClick = onFreeMemory)
                 TopButton(Glyph.WIFI) {
                     ctx.startSafely(Intent(Settings.ACTION_WIFI_SETTINGS), fallback = Intent(Settings.ACTION_SETTINGS), newTask = false)
                 }

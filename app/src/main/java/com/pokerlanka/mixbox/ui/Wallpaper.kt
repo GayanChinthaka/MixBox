@@ -1,5 +1,7 @@
 package com.pokerlanka.mixbox.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -11,11 +13,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.pokerlanka.mixbox.data.LauncherSettings
 import com.pokerlanka.mixbox.launcherApp
 
@@ -32,27 +39,43 @@ val Gradients = listOf(
 fun gradientFor(id: String) = Gradients.firstOrNull { it.id == id } ?: Gradients[0]
 
 /** The accent colour follows the wallpaper. */
-fun accentFor(settings: LauncherSettings): Color =
-    if (settings.wallpaper == LauncherSettings.WALLPAPER_IMAGE && settings.wallpaperAccent != 0) Color(settings.wallpaperAccent)
-    else gradientFor(settings.wallpaper).accent
+fun accentFor(settings: LauncherSettings): Color = when {
+    settings.wallpaper == LauncherSettings.WALLPAPER_IMAGE && settings.wallpaperAccent != 0 -> Color(settings.wallpaperAccent)
+    settings.wallpaper == LauncherSettings.WALLPAPER_ONLINE && settings.onlineAccent != 0 -> Color(settings.onlineAccent)
+    else -> gradientFor(settings.wallpaper).accent
+}
 
+/** The wallpaper behind everything. A new picture fades in over the old one. Until the first picture is ready, a gradient shows. */
 @Composable
 fun Wallpaper(settings: LauncherSettings) {
-    val images = LocalContext.current.launcherApp.images
+    val app = LocalContext.current.launcherApp
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
-    val useImage = settings.wallpaper == LauncherSettings.WALLPAPER_IMAGE
-    LaunchedEffect(useImage, settings.wallpaperVersion, settings.blur) {
-        image = if (useImage) images.loadWallpaper(settings.blur) else null
+    val kind = settings.wallpaper
+    val version = when (kind) {
+        LauncherSettings.WALLPAPER_IMAGE -> settings.wallpaperVersion
+        LauncherSettings.WALLPAPER_ONLINE -> settings.onlineAt
+        else -> 0
     }
-    Box(Modifier.fillMaxSize()) {
-        val img = image
-        if (useImage && img != null) {
-            Image(img, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } else {
-            val g = gradientFor(if (useImage) "g0" else settings.wallpaper)
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(g.colors)))
+    LaunchedEffect(kind, version, settings.blur) {
+        image = when (kind) {
+            LauncherSettings.WALLPAPER_IMAGE -> app.images.loadWallpaper(app.images.pickedFile, settings.blur)
+            LauncherSettings.WALLPAPER_ONLINE -> app.images.loadWallpaper(app.images.onlineFile, settings.blur)
+            else -> null
         }
-        // A fixed shade over photos only, so that white text stays readable. The gradients are dark already.
-        if (useImage && img != null) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+    }
+    if (kind == LauncherSettings.WALLPAPER_ONLINE) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { app.online.run() } }
+    }
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(gradientFor(kind).colors))) {
+        Crossfade(image, animationSpec = tween(700), label = "wallpaper") { img ->
+            // The shade is only over photos, so that white text stays readable. The gradients are dark already.
+            if (img != null) Image(
+                img, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                colorFilter = PhotoShade,
+            )
+        }
     }
 }
+
+private val PhotoShade = ColorFilter.tint(Color.Black.copy(alpha = 0.3f), BlendMode.SrcAtop)

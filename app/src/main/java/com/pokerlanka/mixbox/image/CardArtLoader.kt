@@ -2,7 +2,6 @@ package com.pokerlanka.mixbox.image
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.net.Uri
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -11,12 +10,11 @@ import androidx.palette.graphics.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.pokerlanka.mixbox.data.AppEntry
-import java.io.File
 
 /** What a card shows: the app's TV banner, or an icon on a colour taken from the icon. */
 class CardArt(val banner: ImageBitmap?, val icon: ImageBitmap?, val color: Int, val bytes: Int)
 
-class CardArtLoader(private val context: Context) {
+class CardArtLoader(context: Context) {
     private val pm = context.packageManager
     // Two at a time, so loading art does not starve the UI thread of CPU on the Mi Box 4.
     private val dispatcher = Dispatchers.IO.limitedParallelism(2)
@@ -24,26 +22,22 @@ class CardArtLoader(private val context: Context) {
         override fun sizeOf(key: String, value: CardArt) = value.bytes.coerceAtLeast(1)
     }
 
-    fun key(app: AppEntry, custom: File?): String =
-        "${app.packageName}|${app.updated}|${custom?.path}|${custom?.lastModified()}"
+    fun key(app: AppEntry): String = "${app.packageName}|${app.updated}"
 
     fun peek(key: String): CardArt? = cache.get(key)
 
-    suspend fun load(app: AppEntry, custom: File?): CardArt = withContext(dispatcher) {
-        val k = key(app, custom)
-        cache.get(k) ?: build(app, custom).also { cache.put(k, it) }
+    suspend fun load(app: AppEntry): CardArt = withContext(dispatcher) {
+        val k = key(app)
+        cache.get(k) ?: build(app).also { cache.put(k, it) }
     }
 
     /** The app's icon and colour, also when the app has a banner. */
     suspend fun loadIcon(app: AppEntry): CardArt = withContext(dispatcher) {
-        val k = "icon|${key(app, null)}"
+        val k = "icon|${key(app)}"
         cache.get(k) ?: iconArt(app).also { cache.put(k, it) }
     }
 
-    private fun build(app: AppEntry, custom: File?): CardArt {
-        if (custom != null && custom.exists()) {
-            decodeSampled(context, Uri.fromFile(custom), BANNER_W, BANNER_H)?.let { return it.toBannerArt() }
-        }
+    private fun build(app: AppEntry): CardArt {
         val banner = runCatching { pm.getActivityBanner(app.component) ?: pm.getApplicationBanner(app.packageName) }.getOrNull()
         if (banner != null) {
             return runCatching { banner.toBitmap(BANNER_W, BANNER_H) }.getOrNull()?.toBannerArt() ?: iconArt(app)

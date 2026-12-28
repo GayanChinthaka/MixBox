@@ -2,6 +2,7 @@ package com.pokerlanka.mixbox.ui
 
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -86,7 +87,8 @@ import com.pokerlanka.mixbox.data.HomeRow
 import com.pokerlanka.mixbox.data.LauncherSettings
 import com.pokerlanka.mixbox.data.isShown
 import com.pokerlanka.mixbox.data.ordered
-import com.pokerlanka.mixbox.launcherApp
+import com.pokerlanka.mixbox.status.canFreeMemory
+import com.pokerlanka.mixbox.status.freeMemory
 
 enum class RowKind(val prefix: String) { FAV("fav:"), ALL("all:") }
 
@@ -111,15 +113,13 @@ fun HomeScreen(
     update: ((LauncherSettings) -> LauncherSettings) -> Unit,
 ) {
     val ctx = LocalContext.current
-    val images = ctx.launcherApp.images
     val scope = rememberCoroutineScope()
     val currentPage by rememberUpdatedState(page)
 
-    val visible = remember(apps, settings.hidden) { apps.filter { it.packageName !in settings.hidden } }
-    val byPkg = remember(visible) { visible.associateBy { it.packageName } }
-    val favs = remember(visible, settings.favorites) { settings.favorites.mapNotNull { byPkg[it] } }
-    // Apps is always in alphabetical order.
-    val all = remember(visible, settings.labels) { visible.sortedBy { settings.labelFor(it).lowercase() } }
+    // In alphabetical order, as AppRepository gives them.
+    val all = remember(apps, settings.hidden) { apps.filter { it.packageName !in settings.hidden } }
+    val byPkg = remember(all) { all.associateBy { it.packageName } }
+    val favs = remember(all, settings.favorites) { settings.favorites.mapNotNull { byPkg[it] } }
     val rows = remember(tvRows, settings.rowOrder, settings.rowShown) {
         settings.ordered(tvRows).filter { it.programs.isNotEmpty() && settings.isShown(it) }
     }
@@ -244,6 +244,19 @@ fun HomeScreen(
         }
     }
 
+    var closing by remember { mutableStateOf(false) }
+
+    /** Closes the apps that wait in the background, and says how much memory that gave. */
+    fun closeApps() {
+        if (closing) return
+        closing = true
+        scope.launch {
+            val mb = freeMemory(ctx, apps.map { it.packageName }) / (1024 * 1024)
+            closing = false
+            Toast.makeText(ctx, if (mb > 0) "Background apps closed. $mb MB freed." else "No background apps to close.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     // False until the first focus is set, and then whether anything on this screen has focus.
     var started by remember { mutableStateOf(false) }
     var hasFocus by remember { mutableStateOf(false) }
@@ -285,8 +298,7 @@ fun HomeScreen(
             val key = kind.prefix + app.packageName
             AppCard(
                 app = app,
-                label = settings.labelFor(app),
-                customBanner = settings.banners[app.packageName]?.let(images::bannerFile),
+                label = app.label,
                 showLabel = settings.showLabels,
                 onClick = { ctx.startSafely(app.launchIntent()) },
                 onLongClick = { editing = app to kind },
@@ -355,6 +367,7 @@ fun HomeScreen(
             Box(Modifier.fillMaxWidth().height(90.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
             TopBar(
                 speedInBits = settings.speedInBits,
+                onFreeMemory = if (canFreeMemory) ::closeApps else null,
                 onOpenLauncherSettings = onOpenSettings,
                 tabs = { PageTabs(page = page, onSelect = onPage, homeReq = navHome, appsReq = navApps) },
                 modifier = Modifier.padding(start = SideSpace, end = SideSpace, top = 24.dp),

@@ -1,16 +1,8 @@
 package com.pokerlanka.mixbox.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -25,7 +17,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -35,19 +26,6 @@ import com.pokerlanka.mixbox.data.LauncherSettings
 import com.pokerlanka.mixbox.data.isShown
 import com.pokerlanka.mixbox.data.moveRow
 import com.pokerlanka.mixbox.data.ordered
-
-/** The panel at the right side that all setting pages use. */
-@Composable
-private fun SidePanel(title: String, hint: String, content: @Composable () -> Unit) {
-    Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f))
-        Column(Modifier.width(620.dp).fillMaxHeight().background(Pal.bg.copy(alpha = 0.88f)).padding(horizontal = 40.dp, vertical = 27.dp)) {
-            Text(title, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = Pal.text)
-            Text(hint, fontSize = 15.sp, color = Pal.textDim, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
-            content()
-        }
-    }
-}
 
 /** Turn the rows on Home on and off, and change their order. */
 @Composable
@@ -110,9 +88,7 @@ fun CustomizeScreen(
 @Composable
 fun AddAppsScreen(apps: List<AppEntry>, settings: LauncherSettings, onBack: () -> Unit, update: ((LauncherSettings) -> LauncherSettings) -> Unit) {
     BackHandler(onBack = onBack)
-    val list = remember(apps, settings.hidden, settings.labels) {
-        apps.filter { it.packageName !in settings.hidden }.sortedBy { settings.labelFor(it).lowercase() }
-    }
+    val list = remember(apps, settings.hidden) { apps.filter { it.packageName !in settings.hidden } }
     val first = remember { FocusRequester() }
     SidePanel("Favourite Apps", "OK adds an app to Home or removes it.") {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
@@ -121,7 +97,7 @@ fun AddAppsScreen(apps: List<AppEntry>, settings: LauncherSettings, onBack: () -
                 val on = pkg in settings.favorites
                 MenuRow(if (i == 0) Modifier.focusRequester(first) else Modifier, onClick = {
                     update { s -> s.copy(favorites = if (pkg in s.favorites) s.favorites - pkg else s.favorites + pkg) }
-                }) { RowText(settings.labelFor(app), if (on) "On Home" else "Add") }
+                }) { RowText(app.label, if (on) "On Home" else "Add") }
             }
         }
     }

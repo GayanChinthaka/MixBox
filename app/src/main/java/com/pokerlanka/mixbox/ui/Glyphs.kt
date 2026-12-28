@@ -19,20 +19,20 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Small icons drawn in code, so the app needs no icon library. */
-enum class Glyph { WIFI, VPN, GEAR, TUNE, INPUT, PLUS, MINUS, ARROW_LEFT, ARROW_RIGHT, INFO, TRASH, PLAY }
+enum class Glyph { WIFI, VPN, GEAR, TUNE, INPUT, PLUS, MINUS, ARROW_LEFT, ARROW_RIGHT, INFO, TRASH, PLAY, BROOM }
 
 @Composable
-fun GlyphIcon(glyph: Glyph, size: Dp = 22.dp, tint: Color = LocalContentColor.current, level: Int = 3) {
-    Canvas(Modifier.size(size)) { drawGlyph(glyph, tint, level) }
+fun GlyphIcon(glyph: Glyph, size: Dp = 22.dp, tint: Color = LocalContentColor.current) {
+    Canvas(Modifier.size(size)) { drawGlyph(glyph, tint) }
 }
 
-private fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, level: Int) {
+private fun DrawScope.drawGlyph(glyph: Glyph, tint: Color) {
     val s = size.minDimension
     val sw = s * 0.09f
     val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
     fun p(x: Float, y: Float) = Offset(x * s, y * s)
-    fun line(x1: Float, y1: Float, x2: Float, y2: Float, c: Color = tint) =
-        drawLine(c, p(x1, y1), p(x2, y2), strokeWidth = sw, cap = StrokeCap.Round)
+    fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
+        drawLine(tint, p(x1, y1), p(x2, y2), strokeWidth = sw, cap = StrokeCap.Round)
 
     when (glyph) {
         Glyph.WIFI -> {
@@ -40,9 +40,8 @@ private fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, level: Int) {
             val cy = s * 0.84f
             for (i in 1..3) {
                 val r = s * 0.22f * i
-                val active = level >= i
                 drawArc(
-                    color = if (active) tint else tint.copy(alpha = 0.3f),
+                    color = tint,
                     startAngle = 225f, sweepAngle = 90f, useCenter = false,
                     topLeft = Offset(cx - r, cy - r), size = Size(2 * r, 2 * r), style = stroke,
                 )
@@ -105,6 +104,15 @@ private fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, level: Int) {
             drawRoundRect(tint, p(0.27f, 0.32f), Size(0.46f * s, 0.54f * s), CornerRadius(0.06f * s), style = stroke)
             line(0.43f, 0.44f, 0.43f, 0.74f)
             line(0.57f, 0.44f, 0.57f, 0.74f)
+        }
+        Glyph.BROOM -> {
+            line(0.84f, 0.12f, 0.56f, 0.42f)
+            // The head: a wide brush below the handle, with three bristles.
+            line(0.4f, 0.36f, 0.64f, 0.58f)
+            line(0.4f, 0.36f, 0.14f, 0.62f)
+            line(0.64f, 0.58f, 0.42f, 0.86f)
+            line(0.14f, 0.62f, 0.42f, 0.86f)
+            line(0.44f, 0.54f, 0.3f, 0.7f)
         }
         Glyph.INPUT -> {
             drawRoundRect(tint, p(0.14f, 0.2f), Size(0.72f * s, 0.5f * s), CornerRadius(0.05f * s), style = stroke)

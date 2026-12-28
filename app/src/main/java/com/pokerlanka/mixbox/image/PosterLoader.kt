@@ -12,16 +12,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStream
-import java.net.URL
 import java.security.MessageDigest
-import javax.net.ssl.HttpsURLConnection
 
 /**
- * Pictures for the cards in Home rows. This is the only code in MixBox that uses the internet: it downloads
- * the picture addresses that apps publish with their rows. Small copies stay on disk, so each is downloaded once.
+ * Pictures for the cards in Home rows. It downloads the picture addresses that apps publish with their rows.
+ * Small copies stay on disk, so each is downloaded once.
  */
 class PosterLoader(private val context: Context) {
     private val dispatcher = Dispatchers.IO.limitedParallelism(3)
@@ -57,16 +53,7 @@ class PosterLoader(private val context: Context) {
     private fun fetch(address: String): Bitmap? {
         val uri = Uri.parse(address)
         val bytes = when (uri.scheme) {
-            "https" -> {
-                val http = URL(address).openConnection() as HttpsURLConnection
-                http.connectTimeout = 10_000
-                http.readTimeout = 15_000
-                try {
-                    if (http.responseCode == 200) http.inputStream.use { it.readUpTo(MAX_BYTES) } else null
-                } finally {
-                    http.disconnect()
-                }
-            }
+            "https" -> download(address, MAX_BYTES)
             "content", "android.resource" -> context.contentResolver.openInputStream(uri)?.use { it.readUpTo(MAX_BYTES) }
             else -> null
         } ?: return null
@@ -82,17 +69,6 @@ class PosterLoader(private val context: Context) {
         }
         save(small, file(address))
         return small
-    }
-
-    private fun InputStream.readUpTo(max: Int): ByteArray? {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(16 * 1024)
-        while (true) {
-            val n = read(buffer)
-            if (n < 0) return out.toByteArray()
-            if (out.size() + n > max) return null
-            out.write(buffer, 0, n)
-        }
     }
 
     private fun save(bmp: Bitmap, file: File) {

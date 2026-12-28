@@ -58,7 +58,8 @@ class AppRepository(private val context: Context) {
     fun refresh(debounce: Boolean = false) {
         job?.cancel()
         job = scope.launch {
-            if (debounce) delay(400)
+            // The first list must not wait: onResume asks again right after the start.
+            if (debounce && _apps.value != null) delay(400)
             _apps.value = load()
         }
     }
@@ -75,7 +76,7 @@ class AppRepository(private val context: Context) {
                 val updated = runCatching { pm.getPackageInfo(ai.packageName, 0).lastUpdateTime }.getOrDefault(0L)
                 result[ai.packageName] = AppEntry(
                     packageName = ai.packageName,
-                    label = ri.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { ai.packageName },
+                    label = ri.loadLabel(pm).toString().trim().ifEmpty { ai.packageName },
                     component = ComponentName(ai.packageName, ai.name),
                     leanback = leanback,
                     updated = updated,

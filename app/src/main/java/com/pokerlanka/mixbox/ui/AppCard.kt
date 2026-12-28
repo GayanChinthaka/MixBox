@@ -30,7 +30,6 @@ import androidx.tv.material3.Text
 import com.pokerlanka.mixbox.data.AppEntry
 import com.pokerlanka.mixbox.image.CardArt
 import com.pokerlanka.mixbox.launcherApp
-import java.io.File
 
 /** Space under an app card for its name. It is always there, so that nothing moves when the name appears. */
 val AppNameSpace = 38.dp
@@ -40,7 +39,6 @@ val AppNameSpace = 38.dp
 fun AppCard(
     app: AppEntry,
     label: String,
-    customBanner: File?,
     showLabel: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -48,8 +46,8 @@ fun AppCard(
     modifier: Modifier = Modifier,
 ) {
     val loader = LocalContext.current.launcherApp.art
-    val key = loader.key(app, customBanner)
-    val art by produceState(loader.peek(key), key) { value = loader.load(app, customBanner) }
+    val key = loader.key(app)
+    val art by produceState(loader.peek(key), key) { value = loader.load(app) }
 
     FocusCard(
         width = CardSize.widthDp.dp,

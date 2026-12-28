@@ -11,23 +11,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Copies picked images into the app's own storage, and makes the cached blurred wallpaper. */
+/** Copies wallpaper pictures into the app's own storage, and makes the cached blurred wallpaper. */
 class ImageStore(private val context: Context) {
-    private val wallpaperFile get() = File(context.filesDir, "wallpaper.jpg")
-    private val bannerDir get() = File(context.filesDir, "banners").apply { mkdirs() }
+    /** The picture that the user picked, and the latest online photo. */
+    val pickedFile = File(context.filesDir, "wallpaper.jpg")
+    val onlineFile = File(context.filesDir, "online.jpg")
 
-    fun bannerFile(name: String) = File(bannerDir, name)
+    // One at a time, so that two quick changes of the blur do not delete each other's files.
+    private val dispatcher = Dispatchers.IO.limitedParallelism(1)
 
-    /** Saves the picked wallpaper. Returns the accent colour taken from it, or null if the image could not be read. */
-    suspend fun importWallpaper(uri: Uri): Int? = withContext(Dispatchers.IO) {
+    /** Saves a wallpaper picture as [target]. Returns the accent colour taken from it, or null if it could not be read or saved. */
+    suspend fun importImage(uri: Uri, target: File): Int? = withContext(dispatcher) {
         val src = decodeSampled(context, uri, WP_W, WP_H) ?: return@withContext null
         val out = centerCrop(src, WP_W, WP_H)
         src.recycle()
         val accent = accentFrom(out)
-        save(out, wallpaperFile)
+        val saved = save(out, target)
         out.recycle()
-        context.cacheDir.listFiles { f -> f.name.startsWith("wp_blur_") }?.forEach { it.delete() }
-        accent
+        accent.takeIf { saved }
     }
 
     /** A bright, saturated colour from the image, light enough to show on the dark UI. */
@@ -40,30 +41,30 @@ class ImageStore(private val context: Context) {
         return ColorUtils.HSLToColor(hsl)
     }
 
-    fun deleteBanner(name: String) {
-        File(bannerDir, name).delete()
+    fun deleteWallpapers() {
+        pickedFile.delete()
+        onlineFile.delete()
+        deleteBlurred()
     }
 
-    fun hasWallpaperImage() = wallpaperFile.exists()
-
-    fun deleteWallpaper() {
-        wallpaperFile.delete()
+    private fun deleteBlurred() {
         context.cacheDir.listFiles { f -> f.name.startsWith("wp_blur_") }?.forEach { it.delete() }
     }
 
-    /** The wallpaper image, blurred if [blur] > 0. The blurred copy is made once and cached on disk. */
-    suspend fun loadWallpaper(blur: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        val wp = wallpaperFile
+    /** The picture in [wp], blurred if [blur] > 0. The blurred copy is made once and cached on disk. */
+    suspend fun loadWallpaper(wp: File, blur: Int): ImageBitmap? = withContext(dispatcher) {
         if (!wp.exists()) return@withContext null
         val file = if (blur <= 0) wp else {
-            val cached = File(context.cacheDir, "wp_blur_${blur}_${wp.lastModified()}.jpg")
+            val cached = File(context.cacheDir, "wp_blur_${wp.nameWithoutExtension}_${blur}_${wp.lastModified()}.jpg")
             if (!cached.exists()) {
-                context.cacheDir.listFiles { f -> f.name.startsWith("wp_blur_") }?.forEach { it.delete() }
+                deleteBlurred()
                 val small = decodeSampled(context, Uri.fromFile(wp), BLUR_W, BLUR_H) ?: return@withContext null
                 val work = centerCrop(small, BLUR_W, BLUR_H)
                 small.recycle()
                 blurInPlace(work, blur)
-                save(work, cached)
+                val saved = save(work, cached)
+                // With no space left for the cached copy, show the blurred picture directly.
+                if (!saved) return@withContext work.asImageBitmap()
                 work.recycle()
             }
             cached
@@ -72,11 +73,12 @@ class ImageStore(private val context: Context) {
         decodeSampled(context, Uri.fromFile(file), WP_W, WP_H)?.asImageBitmap()
     }
 
-    private fun save(bmp: Bitmap, file: File) {
+    /** False when it cannot be written, for example because the TV's storage is full. */
+    private fun save(bmp: Bitmap, file: File): Boolean = runCatching {
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-        tmp.renameTo(file)
-    }
+        val written = tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        (written && tmp.renameTo(file)).also { if (!it) tmp.delete() }
+    }.getOrDefault(false)
 
     companion object {
         const val WP_W = 1280

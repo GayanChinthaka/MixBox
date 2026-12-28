@@ -7,6 +7,7 @@ import com.pokerlanka.mixbox.data.LauncherPrefs
 import com.pokerlanka.mixbox.data.TvRowsRepository
 import com.pokerlanka.mixbox.image.CardArtLoader
 import com.pokerlanka.mixbox.image.ImageStore
+import com.pokerlanka.mixbox.image.OnlineWallpaper
 import com.pokerlanka.mixbox.image.PosterLoader
 
 class LauncherApp : Application() {
@@ -16,6 +17,7 @@ class LauncherApp : Application() {
     val posters by lazy { PosterLoader(this) }
     val art by lazy { CardArtLoader(this) }
     val images by lazy { ImageStore(this) }
+    val online by lazy { OnlineWallpaper(this, prefs, images) }
 }
 
 val Context.launcherApp: LauncherApp get() = applicationContext as LauncherApp

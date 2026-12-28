@@ -53,6 +53,8 @@ val Program.shownRatio get() = ratio.coerceIn(0.5f, 2.4f)
 fun ProgramCard(program: Program, app: AppEntry?, height: Dp, onClick: () -> Unit, onFocused: () -> Unit, modifier: Modifier = Modifier) {
     val posters = LocalContext.current.launcherApp.posters
     val image by produceState(posters.peek(program.poster), program.poster) {
+        // The app can give the same program a new picture. Without this the old one stays.
+        value = posters.peek(program.poster)
         val address = program.poster ?: return@produceState
         // The first tries can fail: after the TV starts, MixBox is on screen before Wi-Fi is connected.
         var wait = 3_000L

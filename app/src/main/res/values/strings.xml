@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">MixBox</string>
+    <string name="home_button">MixBox Home button</string>
+    <string name="home_button_about">Makes the Home button of the remote open MixBox. It sees only the Home button and when the standard home screen opens. It cannot read the screen.</string>
 </resources>
